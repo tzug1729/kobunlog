@@ -284,6 +284,12 @@ function validDraft(draft) {
     && (draft.cloudRevision === undefined || (Number.isSafeInteger(draft.cloudRevision) && draft.cloudRevision >= 0));
 }
 
+export function validTags(tags) {
+  return Array.isArray(tags) && tags.length <= 8 && new Set(tags).size === tags.length &&
+    tags.every(t => typeof t === 'string' && Array.from(t).length <= 20 && t.length &&
+      !/[\s\p{Cc}、,#＃]/u.test(t));
+}
+
 export function readDraftStore(raw) {
   try {
     const store = JSON.parse(raw);
@@ -294,6 +300,7 @@ export function readDraftStore(raw) {
       const { id, title, body, updatedAt, cloudRevision, createdAt, publishedPostId, reactionTotal, localBackup } = draft;
       return {
         id, title, body, updatedAt,
+        ...(validTags(draft.tags) ? { tags: draft.tags } : {}),
         ...(cloudRevision === undefined ? {} : { cloudRevision }),
         ...(localBackup === true ? { localBackup } : {}),
         ...(typeof createdAt === 'string' && Number.isFinite(Date.parse(createdAt)) ? { createdAt } : {}),

@@ -2,11 +2,11 @@
 
 古文で日常を綴る複数ユーザー向けブログ。画面・入力・操作・状態は縦書き、書体はYuji Mai、配色は生成り・墨・桔梗を基本にしています。
 
-現在の実装は依存なしのNode.js / ES ModulesとHTML・CSSです。Next.js / TypeScriptへの移行は未実施です。授業との整合は引き続き確認します。Vercel向けのビルド・API入口は用意しましたが、GitHub公開・Vercelデプロイはユーザーが行います。
+Next.js App Router・React・TypeScriptへの移行中です。一覧、閲覧、執筆、分類、設定、小窓をTSXコンポーネントに移し、巻物通知はReactで管理します。本文・保存・判定などの操作は既存版と共通のES Modulesを使います。Vercel向けのビルド・API入口は用意しましたが、GitHub公開・Vercelデプロイはユーザーが行います。
 
 ## 手元で動かす
 
-Node.js 26系の最新LTSとnpmを使用します。アプリの外部依存はありません。
+Node.js 26系とnpmを使用します。最初に `npm ci` を実行します。従来版は次のコマンドで起動します。
 
 ```sh
 npm run dev
@@ -22,7 +22,17 @@ npm run verify-public
 npm run evaluate
 ```
 
-`test` はnode:test、`check` はJavaScript構文検査、`build` はアプリ本体、PWA用のマニフェスト・Service Worker・アイコンと許可されたリアクションPNGだけを `dist/` へコピー、`verify-public` は公開物と共有対象ソースへの秘密値の混入確認、`evaluate` は通信なしの固定例評価です。型検査・リンター・フォーマッターは未導入。JSは2スペース・ES Modulesです。
+`test` はnode:test、`check` はJavaScript構文検査、`build` はアプリ本体、PWA用のマニフェスト・Service Worker・アイコンと許可されたリアクションPNGと生成した装画WebPだけを `dist/` へコピー、`verify-public` は公開物と共有対象ソースへの秘密値の混入確認、`evaluate` は通信なしの固定例評価です。JSは2スペース・ES Modulesです。
+
+### Next.js版
+
+`npm run dev:next` で開発、`npm run build:next` と `npm run start:next` で本番ビルドをローカル確認します。起動先は http://127.0.0.1:3000 です。既存版と同じ環境変数を使います。秘密値はサーバーだけで参照します。両版を同時に開くときは別ポートを指定してください。静的ファイルは起動・ビルド時に許可リストから public/ にコピーするため、共有JSや画像の変更後は再起動してください。Next.js版のオフライン対応は保留です。既存のVercel公開設定は変更していません。
+
+Next.js部分は `npm run lint`、`npm run typecheck`、`npm run format` で検査・整形します。共通処理と模擬画面は `npm test` で検査します。
+
+### 文を探す・栞・公開札
+
+辞書ボタンで公開記事の題・表示文・作者・札を検索し、札の完全一致を併用できます。一度に最大五百件を調べ、続きは「次の文へ」で取得します。共有は公開URLだけを使います。栞はこのブラウザーの全利用者で共通です。ログアウト後も記事IDが残ります。公開札は八枚、各二十字まで。下書きの「文の類」は非公開のままです。公開札は投稿時に反映され、札だけの変更ではJevを再実行しません。
 
 ## 設定
 
@@ -54,6 +64,7 @@ SupabaseのSQL Editorで次の順に適用します。2026-11-17、ユーザー�
 11. `supabase/migrations/20261120_delete_confirmation.sql`（現在の題・版を確認し、更新された文の削除を止める）
 12. `supabase/migrations/20261225_author_posts.sql`（同じ名前の作者を区別して公開記事を取得）
 13. `supabase/migrations/20261225_private_categories.sql`（本人の分類と記事の対応）
+14. `supabase/migrations/20261226_public_tags.sql`（公開札。新しいサーバーに切り替える前に適用）
 
 ## 管理と執筆
 

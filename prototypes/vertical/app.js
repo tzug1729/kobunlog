@@ -1,5 +1,5 @@
 import { REACTIONS, directReactions, topReactions } from './reactions.js';
-import { parseContent, excerptContent, assessmentHighlights, isPublicationApproved, applyFormat, readDraftStore, migrateLegacyDraft, upsertDraft, passwordRequirements, mergeIssueRanges, isAssessmentWarning, displayNameInput, emailInput, createSaveFeedback, formatJapaneseDate, formatCount } from './content.js';
+import { validTags, parseContent, excerptContent, assessmentHighlights, isPublicationApproved, applyFormat, readDraftStore, migrateLegacyDraft, upsertDraft, passwordRequirements, mergeIssueRanges, isAssessmentWarning, displayNameInput, emailInput, createSaveFeedback, formatJapaneseDate, formatCount } from './content.js';
 
 const $ = (id) => document.getElementById(id);
 const legacyStorageKey = 'kobunlog.vertical-prototype.draft.v1';
@@ -37,7 +37,9 @@ const saveFeedback = createSaveFeedback(({ label, state, message }) => {
   $('save').textContent = publicationBusy ? '下書きを留む' : label;
   $('save').dataset.state = state;
   $('save').title = state === 'error' ? message : '';
-  $('save-status').textContent = publicationBusy || (assessmentBusy && state !== 'error') ? '' : message;
+  $('save-status').textContent = publicationBusy || (assessmentBusy && state !== 'error') ? '' :
+    state === 'saved' || state === 'saving' ? '' : message;
+  if (!publicationBusy && !assessmentBusy && state === 'saved') notifyReader(message.includes('手もと') ? '端末に控えたり' : '保存済');
 });
 function status(message = '', state = '') { saveFeedback(message, state); }
 
@@ -81,6 +83,134 @@ function listingTitle(heading, text) {
     heading.setAttribute('aria-label', text);
   }
 }
+
+let noticeTimer;
+const reactNotice = $('scroll-notice').hasAttribute('data-react-notice');
+function notifyReader(message) {
+  if (reactNotice) {
+    window.dispatchEvent(new CustomEvent('kobunlog:notice', {detail:message}));
+    return;
+  }
+  clearTimeout(noticeTimer);
+  $('notice-text').textContent = message;
+  $('scroll-notice').hidden = false;
+  noticeTimer = setTimeout(() => { $('scroll-notice').hidden = true; }, 3600);
+}
+if (!reactNotice) $('notice-close').onclick = () => { $('scroll-notice').hidden = true; };
+for (const button of document.querySelectorAll('[data-dismiss]')) {
+  button.onclick = () => button.closest('dialog').close();
+}
+const bookmarkKey = 'kobunlog.bookmarks.v1';
+function bookmarks() {
+  try {
+    const ids = JSON.parse(localStorage.getItem(bookmarkKey) || '[]');
+    return ids.filter(id => typeof id === 'string' && /^[a-f0-9-]{36}$/i.test(id));
+  } catch { return []; }
+}
+function updateBookmark(id) {
+  $('share').disabled = $('bookmark').disabled = !id;
+  const saved = bookmarks().includes(id);
+  $('bookmark').setAttribute('aria-pressed', String(saved));
+  $('bookmark').setAttribute('aria-label', saved ? '栞を外す' : 'この端末に栞を挟む');
+}
+$('bookmark').onclick = () => {
+  if (!displayedPostId) return;
+  const ids = bookmarks();
+  const remove = ids.includes(displayedPostId);
+  try {
+    localStorage.setItem(bookmarkKey, JSON.stringify(remove ? ids.filter(id => id !== displayedPostId) : [displayedPostId,...ids]));
+    updateBookmark(displayedPostId);
+    notifyReader(remove ? '栞を外したり' : 'この端末に栞を挟みたり');
+    if (filters.saved) loadPublicPosts();
+  } catch { notifyReader('栞を保存できず'); }
+};
+$('share').onclick = async () => {
+  if (!displayedPostId) return;
+  const url = location.origin + '/#read-' + displayedPostId;
+  if (navigator.share) {
+    try { await navigator.share({ title: $('read-heading').textContent, url }); return; }
+    catch (error) { if (error.name === 'AbortError') return; }
+  }
+  try { await navigator.clipboard.writeText(url); notifyReader('リンクを写したり'); }
+  catch {
+    $('share-link').value = url;
+    $('share-window').showModal();
+    $('share-link').select();
+  }
+};
+let filters = {};
+let nextOffset = null;
+function findPosts(options) {
+  filters = options;
+  nextOffset = null;
+  authorAnchor = '';
+  publicPosts = [];
+  postsLoaded = false;
+  renderPosts();
+  $('articles').scrollLeft = 0;
+  if (location.hash !== '#list') location.hash = '#list';
+  loadPublicPosts();
+}
+$('bookmarks').onclick = () => findPosts(filters.saved ? {} : { saved:true });
+$('clear-filter').onclick = () => findPosts({});
+$('find-open').onclick = () => {
+  $('find-word').value = filters.q || '';
+  $('find-tag').value = filters.tag || '';
+  $('find-error').hidden = true;
+  $('finder').showModal();
+  $('find-word').focus();
+};
+$('find-form').onkeydown = event => {
+  if (event.key === 'Enter' && (event.isComposing || event.keyCode === 229)) event.preventDefault();
+};
+$('find-form').onsubmit = event => {
+  event.preventDefault();
+  const q = $('find-word').value.trim();
+  const tag = $('find-tag').value.trim().replace(/^[＃#]/,'');
+  $('find-error').hidden = !tag || validTags([tag]);
+  if (!$('find-error').hidden) { $('find-tag').focus(); $('find-tag').select(); return; }
+  $('finder').close();
+  findPosts({q,tag});
+};
+function renderTags(container, tags) {
+  container.replaceChildren();
+  container.hidden = !tags?.length;
+  for (const tag of tags || []) {
+    const button = document.createElement('button');
+    button.textContent = tag;
+    button.setAttribute('aria-label', tag + 'の文を探す');
+    button.onclick = () => findPosts({tag});
+    container.append(button);
+  }
+}
+let draftTags = [];
+function setTags(tags) {
+  draftTags = tags || [];
+  $('tag-open').textContent = '公開札' + (draftTags.length ? '　' + formatCount(draftTags.length) : '');
+  $('preview-tags').textContent = draftTags.join('　');
+  $('preview-tags').hidden = !draftTags.length;
+}
+$('tag-open').onclick = () => {
+  if (publicationBusy || assessmentBusy || recoveringDraft) return;
+  $('tag-input').value = draftTags.join('、');
+  $('tag-error').hidden = true;
+  $('tag-window').showModal();
+};
+$('tag-form').onsubmit = event => {
+  event.preventDefault();
+  const tags = [...new Set($('tag-input').value.split(/[、,\s]+/).map(t=>t.replace(/^[＃#]/,'')).filter(Boolean))];
+  if (!validTags(tags)) {
+    $('tag-error').hidden = false;
+    $('tag-error').textContent = '枚数と文字を見直すべし';
+    return;
+  }
+  if (JSON.stringify(tags) !== JSON.stringify(draftTags)) {
+    setTags(tags);
+    hasUnsavedChanges = true;
+    status('未保存');
+  }
+  $('tag-window').close();
+};
 
 function renderPosts() {
   $('articles').replaceChildren();
@@ -134,24 +264,67 @@ function renderPosts() {
   if (counts.children.length) tail.append(counts);
   link.append(titleGroup, excerpt, tail);
   row.append(link);
+  if (sample.tags?.length) {
+    const tags = document.createElement('div');
+    tags.className = 'tag-list';
+    renderTags(tags, sample.tags);
+    row.append(tags);
+  }
   $('articles').append(row);
 }
+  if (nextOffset !== null) {
+    const more = document.createElement('button');
+    more.textContent = '次の文へ';
+    more.onclick = () => loadPublicPosts(true);
+    $('articles').append(more);
+  }
 
 }
 let postsVersion = 0;
 let postsLoaded = false;
 let displayedPostId = null;
-function pageStatus(id, message, error = false) { $(id).textContent = message; $(id).dataset.state = error ? 'error' : ''; }
+function pageStatus(id, message, error = false) {
+  const el = $(id);
+  if (!error && ['読み直したり。','文を消したり。','下書きを読み直したり。'].includes(message)) {
+    if (!el.closest('[hidden]')) notifyReader(message);
+    message = '';
+  }
+  el.textContent = message;
+  el.dataset.state = error ? 'error' : '';
+}
 let authorAnchor = '';
-async function loadPublicPosts() {
+async function loadPublicPosts(append = false) {
+  const offset = append === true ? nextOffset : 0;
+  const active = filters.q || filters.tag || filters.saved;
+  $('clear-filter').hidden = !active;
+  $('bookmarks').setAttribute('aria-pressed', String(!!filters.saved));
   const version = ++postsVersion;
   const reopening = postsLoaded;
   pageStatus('posts-status', postsLoaded ? '読み直しつつ…' : '文どもを読みつつ…');
   try {
-    const result = await cloudRequest('/api/posts' + (authorAnchor ? '?authorOf=' + authorAnchor : ''));
+    const ids = bookmarks();
+    const params = new URLSearchParams();
+    if (authorAnchor) params.set('authorOf', authorAnchor);
+    else if (filters.saved) params.set('ids', ids.slice(offset,offset+40).join(','));
+    else {
+      if (filters.q) params.set('q', filters.q);
+      if (filters.tag) params.set('tag', filters.tag);
+      if (offset) params.set('offset', offset);
+    }
+    const result = filters.saved && !ids.length ? {posts:[]} :
+      await cloudRequest('/api/posts' + (params.size ? '?' + params : ''));
     if (version !== postsVersion) return;
     $('list-heading').textContent = authorAnchor ? (result.posts[0]?.author_name || '作者') + 'の文' : '文ども';
-    publicPosts = result.posts; postsLoaded = true; renderPosts(); $('empty-posts').hidden = publicPosts.length > 0;
+    if (active) $('list-heading').textContent = filters.saved ? '栞の文' : [filters.q,filters.tag].filter(Boolean).join('・');
+    nextOffset = filters.saved ? (ids.length > offset+40 ? offset+40 : null) : result.next ?? null;
+    const oldLeft = $('articles').scrollLeft;
+    publicPosts = offset ? [...new Map([...publicPosts,...result.posts].map(post=>[post.id,post])).values()] : result.posts;
+    postsLoaded = true;
+    renderPosts();
+    $('articles').scrollLeft = oldLeft;
+    $('empty-posts').textContent = filters.saved ? '読める栞なし' : active ? '該当なし' : '掲げし文、いまだなし。';
+    $('empty-posts').hidden = publicPosts.length > 0 || nextOffset !== null;
+    if (offset && !result.posts.length && nextOffset === null) notifyReader('ここまで');
     pageStatus('posts-status', reopening ? '読み直したり。' : '');
   } catch { if (version === postsVersion) pageStatus('posts-status', postsLoaded ? '読み直し得ず。先の文は残れり。' : '文どもを読み開き得ず。読み直すべし。', true); }
 }
@@ -169,6 +342,7 @@ async function loadPost(id) {
   pageStatus('read-status', reopening ? '読み直しつつ…' : '文を読みつつ…');
   if (!reopening) {
     displayedPostId = null;
+    updateBookmark(null);
     shell.hidden = true;
     reactionVersion++;
     reactionPostId = null;
@@ -182,6 +356,8 @@ async function loadPost(id) {
     const post = result.posts[0];
     if (!post) throw new Error('post-not-found');
     displayedPostId = id;
+    updateBookmark(id);
+    renderTags($('read-tags'), post.tags);
     $('read-heading').textContent = post.title;
     $('read-author').href = '#author-' + id;
     $('read-author').textContent = post.author_name || '名なし';
@@ -198,6 +374,7 @@ async function loadPost(id) {
     if (deleted || missing) {
       shell.hidden = true;
       displayedPostId = null;
+      updateBookmark(null);
       removePublicPost(id);
       pageStatus('read-status', deleted ? 'この文は消されたり。' : 'この文は見つからず。', true);
     } else {
@@ -327,7 +504,9 @@ async function setReaction(reactionId) {
     if (version !== reactionVersion || location.hash !== '#read-' + id) return;
     reactionState = data;
     reactionLoaded = true;
-    reactionMessage(active ? '心を留めたり。' : '心を取り消したり。');
+    const feedback = active ? '心を留めたり。' : '心を取り消したり。';
+    if ($('reaction-window').open) reactionMessage(feedback);
+    else { reactionMessage(''); notifyReader(feedback); }
     const count = Object.values(data.counts).reduce((sum,value)=>sum+value,0);
     for (const draft of [...draftStore.drafts]) if (draft.publishedPostId === id) persistDraft({...draft,reactionTotal:count});
     renderDrafts(); renderDraftDetails();
@@ -504,7 +683,7 @@ function closeDeleteDialog() {
 function deviceDraft(pending) {
   return readDraftStore(localStorage.getItem(pending.key))?.drafts.find(item => item.id === pending.id) || pending.draft;
 }
-function sameDraftText(a, b) { return a.title === b.title && a.body === b.body; }
+function sameDraftText(a, b) { return a.title === b.title && a.body === b.body && JSON.stringify(a.tags || []) === JSON.stringify(b.tags || []); }
 function describeBlankDraft(value) {
   if (!value || !Number.isFinite(Date.parse(value))) return '白紙。書き始めし刻の記録なし。';
   const time = new Intl.DateTimeFormat('ja-JP', {timeZone:'Asia/Tokyo', hour:'numeric', minute:'numeric', second:'numeric', hourCycle:'h23'})
@@ -651,6 +830,7 @@ function loadDraft(draft) {
   closePreview(false);
   activeDraftId = draft.id;
   editingRevision = draft.cloudRevision || 0;
+  setTags(draft.tags);
   syncSaveButton();
   title.value = draft.title;
   body.value = draft.body;
@@ -662,6 +842,7 @@ function loadDraft(draft) {
   lastFocusedField = body;
   selection = { field: body, start: 0, end: 0, direction: 'none', left: 0, top: 0 };
   status(); renderDraftDetails();
+  if (editingRevision && !draft.localBackup) restoreAssessment(draft);
 }
 
 function dirty() {
@@ -1126,8 +1307,8 @@ async function cloudRequest(path, options = {}) {
 function cloudMessage(error) { return cloudErrors[error.message] || cloudErrors['connection-error']; }
 function localSnapshot() {
   const cached = draftStore.drafts.find(item=>item.id===activeDraftId);
-  const same = cached?.title === title.value && cached?.body === body.value;
-  return { ...cached, id: activeDraftId, title: title.value, body: body.value,
+  const same = cached && sameDraftText(cached, {title:title.value,body:body.value,tags:draftTags});
+  return { ...cached, id: activeDraftId, title: title.value, body: body.value, tags:draftTags,
     updatedAt: same ? cached.updatedAt : new Date().toISOString(), cloudRevision: editingRevision };
 }
 async function fetchCloudDrafts() {
@@ -1143,19 +1324,19 @@ async function fetchCloudDrafts() {
     if (draftWasDeleted(remote.id) || remote.id === activeDraftId || pendingSaves.has(remote.id)) continue;
     const cached = merged.drafts.find((item) => item.id === remote.id);
     if (cached?.cloudRevision > remote.revision) continue;
-    const same = cached?.title === remote.title && cached?.body === remote.body;
+    const same = cached && sameDraftText(cached, remote);
     // Retain a different local backup rather than silently replacing prose.
     const advanced = cached && remote.revision > (cached.cloudRevision || 0);
     if (advanced && !same && (cached.localBackup || !cached.cloudRevision)) {
       // Preserve a diverged local copy without rebasing it onto another device's revision.
       merged = upsertDraft(merged, {
-        id: crypto.randomUUID(), title: cached.title, body: cached.body, updatedAt: cached.updatedAt,
+        id: crypto.randomUUID(), title: cached.title, body: cached.body, tags:cached.tags, updatedAt: cached.updatedAt,
         createdAt: cached.createdAt || cached.updatedAt, localBackup: true, cloudRevision: 0,
       });
       pageStatus('drafts-status', '別の所にて改まりたり。手もとの控へは別の文に残せり。');
     }
     if (!cached || same || advanced) merged = upsertDraft(merged, {
-      id: remote.id, title: remote.title, body: remote.body,
+      id: remote.id, title: remote.title, body: remote.body, tags:remote.tags,
       updatedAt: remote.updated_at, cloudRevision: remote.revision,
       createdAt: remote.created_at || cached?.createdAt || null, reactionTotal: remote.reaction_total ?? null, publishedPostId: remote.post_id || null,
     });
@@ -1324,7 +1505,8 @@ async function authenticate() {
     await changeUser(result.user);
     authBusy = false;
     closeAuth();
-    $('drafts-status').textContent = action === 'signup' ? '名を記して入りたり。' : '入りたり。';
+    $('drafts-status').textContent = '';
+    notifyReader(action === 'signup' ? '名を記して入りたり。' : '入りたり。');
   } catch (error) {
     authStatus(cloudMessage(error), 'error');
   } finally {
@@ -1570,10 +1752,10 @@ $('cloud-refresh').addEventListener('click', async () => {
   try {
     if (currentUser) {
       if (await fetchCloudDrafts() && $('drafts-status').textContent === '下書きを読み直しつつ…') {
-        $('drafts-status').textContent = '下書きを読み直したり。';
+        pageStatus('drafts-status','下書きを読み直したり。');
       }
     }
-    else { const restored = readDraftStore(localStorage.getItem(storageKey) || JSON.stringify(draftStore)); if (!restored) throw new Error('storage-unavailable'); draftStore = restored; renderDrafts(); $('drafts-status').textContent = '下書きを読み直したり。'; }
+    else { const restored = readDraftStore(localStorage.getItem(storageKey) || JSON.stringify(draftStore)); if (!restored) throw new Error('storage-unavailable'); draftStore = restored; renderDrafts(); pageStatus('drafts-status','下書きを読み直したり。'); }
   }
   catch (error) { if (currentUser?.id === requestedUser) $('drafts-status').textContent = cloudMessage(error); }
   finally { $('cloud-refresh').disabled = false; $('cloud-refresh').setAttribute('aria-busy','false'); }
@@ -1611,7 +1793,7 @@ async function saveCloudDraft() {
   const task = (async () => {
     try {
       const result = await cloudRequest('/api/drafts', { method: 'POST', body: JSON.stringify({
-        id: snapshot.id, title: snapshot.title, body: snapshot.body, expectedRevision: snapshot.cloudRevision,
+        id: snapshot.id, title: snapshot.title, body: snapshot.body, tags:snapshot.tags, expectedRevision: snapshot.cloudRevision,
       }) });
       const inEditor = activeDraftId === snapshot.id;
       // Always advance the base revision; preserve text typed during the save.
@@ -1653,6 +1835,27 @@ let assessmentVersion = 0;
 let assessmentBusy = false;
 let highlightIssues = [];
 let approvedArticle = null;
+let checkedArticle = null;
+function rememberAssessment(article, result) {
+  checkedArticle = article;
+  approvedArticle = isPublicationApproved(result) ? article : null;
+  $('assessment-open').dataset.checked = approvedArticle ? 'yes' : 'review';
+}
+async function restoreAssessment(draft) {
+  const version = assessmentVersion;
+  try {
+    const result = await cloudRequest('/api/assessment', {
+      method:'POST', body:JSON.stringify({draftId:draft.id,revision:draft.cloudRevision,cachedOnly:true}),
+    });
+    if (version !== assessmentVersion || activeDraftId !== draft.id || assessmentBusy ||
+        draft.title !== title.value || draft.body !== body.value) return;
+    rememberAssessment(draft, result);
+    if (!approvedArticle) showReview(assessmentHighlights(result.passages), false);
+    else checkStatus(result.exemption ? '歌のみ・投稿可' : '投稿可', 'saved');
+  } catch {
+    // A lookup cannot start a paid assessment or block local editing.
+  }
+}
 const assessmentErrors = {
   'not-configured': '古きことばを確かむる鍵が未備へなり。',
   'empty-input': '先に本文を書くべし。',
@@ -1673,6 +1876,7 @@ function checkStatus(message, state = '') {
   $('check-actions').replaceChildren();
   if ($('check-message').textContent !== message) $('check-message').textContent = message;
   $('check-status').dataset.state = state;
+  if (state === 'error') notifyReader('確認できず');
   $('check-status').scrollLeft = 0;
 }
 function showReview(issues, publish, syntax = '') {
@@ -1682,8 +1886,9 @@ function showReview(issues, publish, syntax = '') {
   syncHighlights();
   const count = highlightIssues.length;
   const prefix = (publish ? '文を掲げず。' : '') + syntax;
-  checkStatus(prefix + (count ? '見直すところ、' + formatCount(count) + 'か所。'
-    : syntax ? '' : '文全体を見直すべし。'), 'warning');
+  const summary = syntax ? '囲みを見直す' : count ? '要確認　' + formatCount(count) + 'か所' : '文全体を見直すべし。';
+  checkStatus((publish ? '文を掲げず。' : '') + summary, 'warning');
+  if (assessmentBusy) notifyReader((publish ? '未公開　' : '') + summary);
   if (!count) return;
   let current = -1;
   const controls = [];
@@ -1758,11 +1963,15 @@ document.fonts.addEventListener('loadingdone', syncHighlights);
 function setCheckBusy(busy) {
   assessmentBusy = busy;
   $('assessment-open').disabled = busy || publicationBusy;
+  $('tag-open').disabled = busy || publicationBusy || recoveringDraft;
+  $('tag-open').hidden = recoveringDraft;
+  $('publish').disabled = busy || publicationBusy;
   if (busy) $('save-status').textContent = '';
   $('assessment-open').setAttribute('aria-busy', String(busy && !publicationBusy));
 }
 function invalidateAssessment() {
-  approvedArticle = null;
+  approvedArticle = checkedArticle = null;
+  delete $('assessment-open').dataset.checked;
   const hadResult = highlightIssues.length > 0 || Boolean($('check-message').textContent);
   assessmentVersion++;
   assessmentController?.abort();
@@ -1770,7 +1979,7 @@ function invalidateAssessment() {
   highlightIssues = [];
   syncHighlights();
   setCheckBusy(false);
-  checkStatus(hadResult ? '改めし文は未確認なり。' : '');
+  checkStatus(hadResult ? '未確認' : '');
 }
 function lockPublication(locked) {
   title.disabled = body.disabled = locked;
@@ -1785,7 +1994,11 @@ async function checkArticle(publish = false) {
     if (saveDraft()) openAuth('古きことばを確かむるには、先に入るべし。下書きはこの手もとに残れり。');
     return;
   }
-  const reuseApproved = publish && approvedArticle?.id === activeDraftId && approvedArticle.title === title.value && approvedArticle.body === body.value;
+  const reuseChecked = publish && checkedArticle?.id === activeDraftId &&
+    checkedArticle.title === title.value && checkedArticle.body === body.value;
+  const stored = draftStore.drafts.find(draft => draft.id === activeDraftId);
+  const canSkipSave = editingRevision > 0 && stored?.cloudRevision === editingRevision &&
+    !stored.localBackup && !hasUnsavedChanges && !pendingSaves.has(activeDraftId) && sameDraftText(stored,localSnapshot());
   publicationBusy = publish;
   lockPublication(publish);
   $('publish').disabled = publish;
@@ -1798,33 +2011,40 @@ async function checkArticle(publish = false) {
   assessmentController = controller;
   highlightIssues = [];
   syncHighlights();
-  checkStatus('下書きを留めつつ…');
+  checkStatus(publish ? '投稿中' : '確認中');
   setCheckBusy(true);
   let saved;
   try {
-    saved = await saveCloudDraft();
+    saved = canSkipSave ? {revision:editingRevision} : await saveCloudDraft();
     if (version !== assessmentVersion || activeDraftId !== article.id) return;
     if (!saved) {
       checkStatus('下書きの留めを確かむべし。文は未確認なり。', 'error');
       return;
     }
-    checkStatus(reuseApproved ? '確かめし記録を用ゐ、文を掲ぐ…' : '古きことばを確かめつつ…');
     const response = await fetch(publish ? '/api/publish' : '/api/assessment', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ draftId: article.id, revision: saved.revision }),
+      body: JSON.stringify({ draftId: article.id, revision: saved.revision, cachedOnly: reuseChecked }),
       signal: AbortSignal.any([controller.signal, AbortSignal.timeout(60000)]),
     });
     if (version !== assessmentVersion || article.title !== title.value || article.body !== body.value) return;
     const result = await response.json();
     if (version !== assessmentVersion || activeDraftId !== article.id || article.title !== title.value || article.body !== body.value) return;
     if (!response.ok) {
-      if (result.error === 'revision-required') return showReview(assessmentHighlights(result.passages), publish);
+      if (result.error === 'assessment-missing') {
+        checkStatus('記録なし。再確認を', 'warning');
+        $('assessment-open').removeAttribute('data-checked');
+        return;
+      }
+      if (result.error === 'revision-required') {
+        rememberAssessment(article, result);
+        return showReview(assessmentHighlights(result.passages), publish);
+      }
       if (result.error === 'invalid-syntax') return showReview(result.issues || [], publish, assessmentErrors[result.error]);
       checkStatus(assessmentErrors[result.error] || cloudErrors[result.error] || '古きことばを確かめ得ず。', 'error');
       return;
     }
     if (!Array.isArray(result.passages)) throw new Error('invalid-response');
-    if (isPublicationApproved(result)) approvedArticle = { ...article };
+    rememberAssessment(article, result);
     if (publish && result.post) {
       const current = draftStore.drafts.find(item => item.id === article.id);
       if (current) {
@@ -1832,7 +2052,8 @@ async function checkArticle(publish = false) {
         try { persistDraft(current); } catch { /* The server already published the saved version. */ }
         renderDraftDetails();
       }
-      checkStatus('文を掲げたり。読むにて見ゆ。', 'saved');
+      checkStatus('公開済', 'saved');
+      notifyReader('文を掲げたり');
       const link = document.createElement('a'); link.href = '#read-' + result.post.id; link.textContent = '掲げし文を読む';
       $('check-actions').append(link);
       loadPublicPosts();
@@ -1840,7 +2061,9 @@ async function checkArticle(publish = false) {
     }
     if (!isPublicationApproved(result)) return showReview(assessmentHighlights(result.passages), publish);
     if (publish) return checkStatus(assessmentErrors['invalid-response'], 'error');
-    checkStatus(result.exemption === 'poem-only-v1' ? '歌のみゆゑ、確かめを省く。' : '確かめたり。掲ぐべし。', 'saved');
+    const verdict = result.exemption === 'poem-only-v1' ? '歌のみ・投稿可' : '投稿可';
+    checkStatus(verdict, 'saved');
+    notifyReader(verdict);
   } catch {
     if (version === assessmentVersion) checkStatus(saved ? assessmentErrors['connection-error']
       : '下書きを留め得ず。文は未確認なり。', 'error');
@@ -1864,14 +2087,17 @@ $('publish').addEventListener('click', () => checkArticle(true));
 const guideWindow = $('guide-window');
 const guidePages = [
   ['文をひらく', '「書く」より「わが文」を開くべし。「新しく書く」は白紙より始む。下書きは「書きつづく」、掲げし文は「改む」より開くべし。'],
+  ['文を探す', '辞書の絵を押し、題・文のことば・作者の名を記すべし。公開札を選べば、同じ札の文をたどれる。'],
+  ['栞と共有', '文を読みつつ「栞」を押せば、この端末に印を残す。名を替へても印は残る。「共有」は文のありかを人に伝ふるものなり。'],
+  ['公開札', '「公開札」にて札を読点で区切り、八枚まで付けられる。文を掲ぐれば人に見ゆ。「文の類」は己のみ見るものなり。'],
   ['文の類', '「わが文」より「文の類」を開き、「類を加ふ」にて名を付け、文を選びて留むべし。'],
   ['筆に集中す', '用紙の縁の「筆に集中す」にて用紙のみを広げ、「元に戻る」にて戻る。広き画面にては「並べて見る」にて書きつつ見返すべし。'],
-  ['古文の確かめ', '見直すところあらば「初めへ」「次へ」にて印をたどるべし。掲げし文は「掲げ直す」まで改まらず。'],
+  ['古文の確かめ', '「投稿可」なら題と文を改めぬ限り確かめ直さず。見直すところあらば「初めへ」「次へ」にて印をたどるべし。掲げし文は「掲げ直す」まで改まらず。'],
   ['文をたどる', '縦の文は右より左へ続く。本文のみ左右へたどるべし。この手引きは「次の頁へ」にてめくる。'],
   ['文の書きざま', '用紙の縁の「道具を開く」より出す。ことばを選びて道具を用ふべし。「道具を閉づ」よりしまふ。「見返す」にてさまを見る。'],
   ['今のことば', '今のことばは %%ことば%% と囲むべし。一囲み五十字まで。囲みを続けて置くべからず。'],
   ['歌を添ふ', '歌は //歌// と囲むべし。句ごとに行を改めば、段を付けて見ゆ。五つの句は、下の二つを一段上ぐ。'],
-  ['文を書き留む', '書き改めてこの巻の別の画面へ移れば、この手もとに控へを留む。名に結びて留むるには「下書きを留む」を押し、「名に結びて下書きを留めたり」と出るを確かむべし。古文の確かめは一日五度まで。同じ文の確かめ直しは数へず。'],
+  ['文を書き留む', '書き改めてこの巻の別の画面へ移れば、この手もとに控へを留む。名に結びて留むるには「下書きを留む」を押し、「保存済」と出るを確かむべし。古文の確かめは一日五度まで。同じ文の確かめ直しは数へず。'],
 ];
 $('guide-refresh').addEventListener('click', renderGuide);
 let guidePage = 0;
@@ -1943,8 +2169,7 @@ function route(focus = true) {
       window.history.replaceState(null, '', renderedHash || '#draft-' + activeDraftId);
       return;
     }
-    $('navigation-status').textContent = 'この手もとに下書きの控へを留めたり。';
-    $('navigation-status').hidden = false;
+    notifyReader('端末に控えたり');
   }
   if (requestedId && !currentUser && sessionRestored) {
     window.history.replaceState(null, '', '/admin/posts');
@@ -1958,6 +2183,8 @@ function route(focus = true) {
   const categories = hash === '#categories';
   const author = /^#author-([a-f0-9-]{36})$/i.exec(hash)?.[1] || '';
   if (!match && authorAnchor !== author) {
+    filters = {};
+    nextOffset = null;
     authorAnchor = author;
     publicPosts = [];
     postsLoaded = false;
@@ -2191,7 +2418,7 @@ async function showCategories() {
   render();
 }
 
-if ('serviceWorker' in navigator && window.isSecureContext) {
+if (!reactNotice && 'serviceWorker' in navigator && window.isSecureContext) {
   navigator.serviceWorker.register('/sw.js').catch(() => {
     // Normal online reading and writing remain available without a worker.
     console.warn('古文録を端末に備へ得ず。');

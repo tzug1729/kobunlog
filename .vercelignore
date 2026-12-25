@@ -5,6 +5,8 @@
 .codex/
 .vscode/
 tmp/
+.next/
+public/
 tests/
 docs/
 *.log

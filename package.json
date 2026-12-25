@@ -4,6 +4,12 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "dev:next": "node scripts/next-assets.mjs && next dev --webpack --hostname 127.0.0.1",
+    "build:next": "node scripts/next-assets.mjs && next build --webpack",
+    "start:next": "next start --hostname 127.0.0.1",
+    "lint": "eslint app next.config.ts",
+    "format": "prettier --write app next.config.ts",
+    "typecheck": "tsc --noEmit",
     "dev": "node --env-file-if-exists=.env.local scripts/serve.mjs",
     "test": "node --test",
     "check": "node --check prototypes/vertical/app.js && node --check prototypes/vertical/content.js && node --check prototypes/vertical/reactions.js && node --check scripts/serve.mjs && node --check evaluation/classifier.mjs && node --check evaluation/fixtures.mjs && node --check scripts/evaluate-classifier.mjs && node --check server/assessment.mjs && node --check server/backend.mjs && node --check api/index.mjs && node --check scripts/build.mjs && node --check scripts/verify-public.mjs && node --check server/account.mjs && node --check server/categories.mjs && node --check prototypes/vertical/sw.js",
@@ -13,5 +19,21 @@
   },
   "engines": {
     "node": "26.x"
+  },
+  "dependencies": {
+    "next": "^16.5.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^16.5.3",
+    "jsdom": "^31.3.0",
+    "node": "^26.15.1",
+    "prettier": "^3.10.3",
+    "typescript": "^6.0.3"
   }
 }

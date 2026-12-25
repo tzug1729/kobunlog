@@ -18,6 +18,7 @@ const files = new Map([
   ['/content.js', ['content.js', 'text/javascript; charset=utf-8']],
   ['/style.css', ['style.css', 'text/css; charset=utf-8']],
 ]);
+for (const name of ['dictionary','scroll','plum','hills']) files.set('/art/'+name+'.webp',['art/'+name+'.webp','image/webp']);
 const port = Number(process.env.PORT || 3000);
 const assess = createAssessmentHandler();
 const backend = createBackendHandler();

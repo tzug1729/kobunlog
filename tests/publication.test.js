@@ -45,6 +45,16 @@ function setup({choice='classical',cached=false,allowed=true,conflict=false,miss
   };
   return {run:(path='/api/publish',body={draftId:storedDraft.id,revision:2})=>handler(req(path,body),assess),stats:()=>({calls,published,reserved})};
 }
+test('確認済みの投稿と記録照会は記録消失時にJevへ再送しない', async () => {
+  for (const path of ['/api/assessment','/api/publish']) {
+    const context=setup();
+    const response=await context.run(path,{draftId:draft.id,revision:2,cachedOnly:true});
+    assert.equal(response.status,409);
+    assert.equal((await response.json()).error,'assessment-missing');
+    assert.deepEqual(context.stats(),{calls:0,reserved:0,published:0});
+  }
+});
+
 test('公開は本人の保存内容を判定・記録してから実行し、クライアントの合格主張は無視する',async()=>{
   const context=setup();
   const response=await context.run('/api/publish',{draftId:draft.id,revision:2,owner_id:'forged',overall:{choice:'classical'},body:'forged'});

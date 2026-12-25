@@ -1,5 +1,6 @@
 import { REACTIONS } from '../prototypes/vertical/reactions.js';
 import { handleAccount } from './account.mjs';
+import { validTags, parseContent } from '../prototypes/vertical/content.js';
 import { handleCategories } from './categories.mjs';
 import { passwordRequirements, displayNameInput, emailInput, isPublicationApproved, isPoemOnly } from '../prototypes/vertical/content.js';
 import { articleHash, readAssessmentInput } from './assessment.mjs';
@@ -24,6 +25,19 @@ function sessionCookie(request, session) {
   const value = session ? Buffer.from(JSON.stringify({ access_token: session.access_token, refresh_token: session.refresh_token })).toString('base64url') : '';
   return cookieName + '=' + value + '; Path=/; HttpOnly; SameSite=Strict; Max-Age=' + (session ? 2592000 : 0) + secure;
 }
+function visibleText(node) {
+  return node.children ? node.children.map(visibleText).join('') : node.text || '';
+}
+
+export function matchesPost(post, query, tag) {
+  const fold = value => value.normalize('NFKC').toLowerCase();
+  if (tag && !post.tags?.includes(tag)) return false;
+  if (!query) return true;
+  const term = fold(query);
+  return [post.title, post.author_name, ...(post.tags || []),
+    ...parseContent(post.body).blocks.map(visibleText)].some(value => fold(value || '').includes(term));
+}
+
 export function createBackendHandler({
   url = process.env.NEXT_PUBLIC_SUPABASE_URL,
   publishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
@@ -50,6 +64,14 @@ export function createBackendHandler({
     let data;
     try { data = await response.json(); } catch { data = null; }
     return { ok: response.ok, status: response.status, data };
+  }
+  async function readWithTags(path, options) {
+    const response = await provider(path, options);
+    // Keep older installations readable while the tag migration rolls out.
+    if (response.data?.code === '42703' && path.includes(',tags&')) {
+      return provider(path.replace(',tags&', '&'), options);
+    }
+    return response;
   }
   async function metadata(path, body) {
     if (!serviceKey) return null;
@@ -136,9 +158,39 @@ export function createBackendHandler({
       if (id && !uuid.test(id)) return json(400, { error: 'invalid-input' });
       const author = new URL(request.url).searchParams.get('authorOf');
       if (author && (id || !uuid.test(author))) return json(400, { error: 'invalid-input' });
-      const response = author
+      const params = new URL(request.url).searchParams;
+      const query = (params.get('q') || '').trim();
+      const tag = params.get('tag') || '';
+      const ids = params.get('ids')?.split(',');
+      let offset = Number(params.get('offset') || 0);
+      if (!Number.isSafeInteger(offset) || offset < 0 || offset > 2147483647 ||
+          query.length > 160 || (tag && !validTags([tag])) ||
+          (ids && (ids.length > 40 || ids.some(value => !uuid.test(value)))) ||
+          ((id || author) && (query || tag || ids || offset))) return json(400,{error:'invalid-input'});
+      const fields = 'id,title,body,author_name,author_handle,published_at,updated_at,tags';
+      let next = null;
+      let response = author
         ? { ok: true, data: await metadata('kobunlog_author_posts', { p_article: author }) }
-        : await provider('/rest/v1/kobunlog_posts?select=id,title,body,author_name,author_handle,published_at,updated_at&order=published_at.desc&limit=100' + (id ? '&id=eq.' + id : ''));
+        : await readWithTags('/rest/v1/kobunlog_posts?select=' + fields +
+          '&order=published_at.desc,id.asc&limit=100&offset=' + offset +
+          (id ? '&id=eq.' + id : ids ? '&id=in.(' + ids.join(',') + ')' : ''));
+      // Bound work per request. Continue from the first unexamined public row.
+      if (!author && !id && !ids) {
+        const matches = [];
+        for (let batch = 0; batch < 5; batch++) {
+          if (batch) response = await readWithTags('/rest/v1/kobunlog_posts?select=' + fields +
+            '&order=published_at.desc,id.asc&limit=100&offset=' + offset);
+          if (!response.ok || !Array.isArray(response.data)) return json(503, {error:'publication-unavailable'});
+          for (const post of response.data) {
+            offset++;
+            if (matchesPost(post, query, tag)) matches.push(post);
+            if (matches.length === 100) break;
+          }
+          next = response.data.length === 100 || matches.length === 100 ? offset : null;
+          if (!next || matches.length === 100) break;
+        }
+        response = { ok:true, data:matches };
+      }
       if (!response.ok || !Array.isArray(response.data)) return json(503, { error: 'publication-unavailable' });
       if (id && !response.data.length) {
         const deleted = await metadata('kobunlog_post_was_deleted', { p_id: id });
@@ -156,7 +208,7 @@ export function createBackendHandler({
         return { ...post, reaction_counts: valid ? byKind : null,
           reaction_total: Number.isSafeInteger(total) ? total : null };
       });
-      return json(200, {posts});
+      return json(200, {posts, ...(next ? { next } : {})});
     }
     if (pathname === '/api/assessment' && request.method === 'GET') {
       const response = await assess(request);
@@ -213,7 +265,7 @@ export function createBackendHandler({
         return respond(200, snapshot);
       }
 
-      const response = await provider('/rest/v1/kobunlog_drafts?select=id,title,body,revision,updated_at&owner_id=eq.' + auth.user.id + '&order=updated_at.desc&limit=200', { token: auth.token });
+      const response = await readWithTags('/rest/v1/kobunlog_drafts?select=id,title,body,revision,updated_at,tags&owner_id=eq.' + auth.user.id + '&order=updated_at.desc&limit=200', { token: auth.token });
       if (!response.ok) return respond(503, { error: 'storage-unavailable' });
       if (!Array.isArray(response.data)) return respond(502, { error: 'invalid-response' });
       const details = response.data.length ? await metadata('kobunlog_draft_details', {p_owner:auth.user.id,p_drafts:response.data.map(draft=>draft.id)}) : [];
@@ -251,8 +303,13 @@ export function createBackendHandler({
         || Array.from(input.title).length > 160 || Array.from(input.body).length > 20000
         || !Number.isSafeInteger(input.expectedRevision) || input.expectedRevision < 0) return respond(400, { error: 'invalid-input' });
       // Ownership comes exclusively from the authenticated JWT, not the body.
-      const response = await provider('/rest/v1/rpc/kobunlog_save_draft', { method: 'POST', token: auth.token,
-        body: { p_id: input.id, p_title: input.title, p_body: input.body, p_expected_revision: input.expectedRevision } });
+      if (input.tags !== undefined && !validTags(input.tags)) return respond(400,{error:'invalid-input'});
+      const params = { p_id: input.id, p_title: input.title, p_body: input.body, p_expected_revision: input.expectedRevision };
+      const save = (tags) => provider(tags ? '/rest/v1/rpc/kobunlog_save_tagged_draft' : '/rest/v1/rpc/kobunlog_save_draft', {
+        method: 'POST', token: auth.token, body: tags ? {...params, p_tags:tags} : params,
+      });
+      let response = await save(input.tags);
+      if (response.data?.code === 'PGRST202' && input.tags?.length === 0) response = await save();
       if (response.data?.code === 'P0410') return respond(410, { error: 'draft-deleted' });
       if (!response.ok) return respond(response.status === 409 || ['40001', '23505'].includes(response.data?.code) ? 409 : 503,
         { error: response.status === 409 || ['40001', '23505'].includes(response.data?.code) ? 'revision-conflict' : 'storage-unavailable' });
@@ -276,6 +333,7 @@ export function createBackendHandler({
       if (!cached.ok || !Array.isArray(cached.data)) return respond(503, { error: 'usage-unavailable' });
       let result = cached.data[0]?.result;
       const reused = Boolean(result);
+      if (!result && input.cachedOnly === true) return respond(409, { error:'assessment-missing' });
       if (!result) {
         // Only server-read, owned, exact-version content is classified.
         const response = await assess(new Request(request.url, { method: 'POST',
