@@ -1,0 +1,10 @@
+.env*
+.git/
+.agents/
+.aws/
+.codex/
+.vscode/
+tmp/
+tests/
+docs/
+*.log

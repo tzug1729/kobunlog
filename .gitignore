@@ -1,0 +1,11 @@
+.agents/
+.aws/
+.codex/
+.vscode/
+*.log
+.env*
+!.env.example
+.vercel/
+dist/
+node_modules/
+tmp/

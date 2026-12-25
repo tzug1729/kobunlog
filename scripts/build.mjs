@@ -1,0 +1,12 @@
+import { mkdir, copyFile, readdir } from 'node:fs/promises';
+const source = new URL('../prototypes/vertical/', import.meta.url);
+const output = new URL('../dist/', import.meta.url);
+const allowed = ['index.html','app.js','content.js','style.css','reactions.js','reactions','manifest.webmanifest','sw.js','icon-180.png','icon-192.png','icon-512.png'];
+await mkdir(output, { recursive: true });
+for (const name of await readdir(output)) if (!allowed.includes(name)) throw new Error('Unexpected output file');
+for (const name of allowed.filter(name => name !== 'reactions')) await copyFile(new URL(name,source),new URL(name,output));
+await mkdir(new URL('reactions/',output),{recursive:true});
+const pngs = (await readdir(new URL('reactions/',source))).filter(name=>/^[a-zA-Z0-9_-]+\.png$/.test(name));
+for (const name of await readdir(new URL('reactions/',output))) if (!pngs.includes(name)) throw new Error('Unexpected reaction asset');
+for (const name of pngs) await copyFile(new URL('reactions/'+name,source),new URL('reactions/'+name,output));
+console.log('Built allowlisted app files and reaction PNGs; server and environment files excluded.');

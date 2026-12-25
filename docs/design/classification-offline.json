@@ -1,0 +1,213 @@
+{
+  "mode": "offline",
+  "corpus": "engineering-fixtures-v1",
+  "warning": "Tiny engineering fixtures; labels require review. Scores and threshold are not publication rules. Correlated derived examples are not independent evidence.",
+  "policy": "Include text in headings/quotes; exclude explicit modern spans and code; keep ranges separate. Provisional, not a product requirement.",
+  "summary": {
+    "baseline": {
+      "thresholdForExperimentOnly": 0.5,
+      "classicalCount": 2,
+      "otherCount": 3,
+      "classicalRejected": 0,
+      "otherAccepted": 0,
+      "unavailable": 0
+    },
+    "jev": {
+      "thresholdForExperimentOnly": 0.5,
+      "classicalCount": 0,
+      "otherCount": 0,
+      "classicalRejected": 0,
+      "otherAccepted": 0,
+      "unavailable": 5
+    },
+    "combined": {
+      "thresholdForExperimentOnly": 0.5,
+      "classicalCount": 0,
+      "otherCount": 0,
+      "classicalRejected": 0,
+      "otherAccepted": 0,
+      "unavailable": 5
+    }
+  },
+  "rows": [
+    {
+      "id": "tsurezure-prose",
+      "group": "tsurezure",
+      "label": "classical",
+      "tags": [
+        "prose"
+      ],
+      "sourceHash": "a8249bbe2346acb6cd7199edcdc8259bb3c2b3ee4f0fbec6d55689f1c6d6a63b",
+      "baseline": {
+        "status": "ok",
+        "score": 0.5085671272818297,
+        "units": 64
+      },
+      "jev": {
+        "status": "not-run",
+        "score": null
+      },
+      "combined": {
+        "status": "not-comparable",
+        "score": null
+      }
+    },
+    {
+      "id": "tsurezure-no-punctuation",
+      "group": "tsurezure",
+      "label": "classical",
+      "tags": [
+        "no-punctuation",
+        "derived"
+      ],
+      "sourceHash": "cee23661d7f2969c95a2d63d4f7aec02d0af20f9211fada99bf0ba3b71af6f9c",
+      "baseline": {
+        "status": "ok",
+        "score": 0.5065483596543002,
+        "units": 59
+      },
+      "jev": {
+        "status": "not-run",
+        "score": null
+      },
+      "combined": {
+        "status": "not-comparable",
+        "score": null
+      }
+    },
+    {
+      "id": "modern-eval",
+      "group": "authored-modern-eval",
+      "label": "other",
+      "tags": [
+        "modern"
+      ],
+      "sourceHash": "d97d19905411564d531ca9a5325ee9be97772ed72aeb8d427fc14e32ec4494cf",
+      "baseline": {
+        "status": "ok",
+        "score": 0.4631471352835054,
+        "units": 30
+      },
+      "jev": {
+        "status": "not-run",
+        "score": null
+      },
+      "combined": {
+        "status": "not-comparable",
+        "score": null
+      }
+    },
+    {
+      "id": "proper-name",
+      "group": "authored-proper-name",
+      "label": "other",
+      "tags": [
+        "proper-name",
+        "boundary"
+      ],
+      "sourceHash": "fa978f0dd2c26b148c46499ff6d117a10ba03a17b09811cce2437de84a0ebc07",
+      "baseline": {
+        "status": "ok",
+        "score": 0.4819919885604485,
+        "units": 22
+      },
+      "jev": {
+        "status": "not-run",
+        "score": null
+      },
+      "combined": {
+        "status": "not-comparable",
+        "score": null
+      }
+    },
+    {
+      "id": "short",
+      "group": "authored-short",
+      "label": null,
+      "tags": [
+        "short",
+        "boundary"
+      ],
+      "sourceHash": "f6d88f070ef26c136db24b11456627377dd7d8549415b29e398b67930b4e3004",
+      "baseline": {
+        "status": "ok",
+        "score": 0.49773755656108604,
+        "units": 2
+      },
+      "jev": {
+        "status": "not-run",
+        "score": null
+      },
+      "combined": {
+        "status": "not-comparable",
+        "score": null
+      }
+    },
+    {
+      "id": "verse",
+      "group": "authored-verse",
+      "label": null,
+      "tags": [
+        "verse",
+        "boundary"
+      ],
+      "sourceHash": "58de67da74e8b5847985c2cf6f98a1bdb042cd0e54181f886898acdb12b0bdab",
+      "baseline": {
+        "status": "ok",
+        "score": 0.49773755656108604,
+        "units": 15
+      },
+      "jev": {
+        "status": "not-run",
+        "score": null
+      },
+      "combined": {
+        "status": "not-comparable",
+        "score": null
+      }
+    },
+    {
+      "id": "excluded-modern",
+      "group": "authored-exclusion",
+      "label": null,
+      "tags": [
+        "exclusion"
+      ],
+      "sourceHash": "4b2745721e76590316ece6d2ae27d29ed73778781918fc91c97244fb92c47898",
+      "baseline": {
+        "status": "no-target",
+        "score": null
+      },
+      "jev": {
+        "status": "not-run",
+        "score": null
+      },
+      "combined": {
+        "status": "not-comparable",
+        "score": null
+      }
+    },
+    {
+      "id": "mixed",
+      "group": "authored-mixed",
+      "label": "other",
+      "tags": [
+        "mixed"
+      ],
+      "sourceHash": "0dc978e31f9adc1ab763963b66aa2fedb663755a7148c7c816a150c22995724a",
+      "baseline": {
+        "status": "ok",
+        "score": 0.44288932655613567,
+        "units": 27
+      },
+      "jev": {
+        "status": "not-run",
+        "score": null
+      },
+      "combined": {
+        "status": "not-comparable",
+        "score": null
+      }
+    }
+  ]
+}
