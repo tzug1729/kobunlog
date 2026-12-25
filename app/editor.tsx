@@ -43,9 +43,20 @@ export default function Editor() {
               </button>
             </div>
           </div>
-          <button id="tag-open" type="button" aria-haspopup="dialog">
+          <button id="tag-open" type="button" aria-controls="tag-form" aria-expanded="false">
             公開札
           </button>
+          <form id="tag-form" hidden>
+            <label>
+              公開札<textarea id="tag-input" placeholder="月、秋、歌"></textarea>
+            </label>
+            <p>読点で区切り、各二十字まで。八枚まで。</p>
+            <p id="tag-error" role="alert" hidden></p>
+            <button className="primary">付ける</button>
+            <button type="button" id="tag-close">
+              取消
+            </button>
+          </form>
           <details id="document-info">
             <summary className="vertical">文のこと</summary>
             <div className="document-actions paper">

@@ -9,7 +9,7 @@ await mkdir(new URL('reactions/',output),{recursive:true});
 const pngs = (await readdir(new URL('reactions/',source))).filter(name=>/^[a-zA-Z0-9_-]+\.png$/.test(name));
 for (const name of await readdir(new URL('reactions/',output))) if (!pngs.includes(name)) throw new Error('Unexpected reaction asset');
 for (const name of pngs) await copyFile(new URL('reactions/'+name,source),new URL('reactions/'+name,output));
-const art = ['dictionary.webp','scroll.webp','plum.webp','hills.webp'];
+const art = ['frame0.webp','frame1.webp','frame2.webp','paper.webp','dictionary.webp','scroll.webp','plum.webp','hills.webp'];
 await mkdir(new URL('art/',output),{recursive:true});
 for (const name of await readdir(new URL('art/',output))) if (!art.includes(name)) throw new Error('Unexpected artwork');
 for (const name of art) await copyFile(new URL('art/'+name,source),new URL('art/'+name,output));

@@ -63,7 +63,7 @@ test('公開札だけの変更では記録を維持し、題の編集後は新�
   get('assessment-open').click();
   await settle();
   get('tag-open').click();
-  assert.equal(get('tag-window').open,true);
+  assert.equal(get('tag-form').hidden,false);
   get('tag-input').value='月、歌、月';
   get('tag-form').requestSubmit();
   calls.length=0;
@@ -83,15 +83,22 @@ test('公開札だけの変更では記録を維持し、題の編集後は新�
 
 test('辞書で語句と札を合わせて検索し、解除すれば一覧に戻れる',async t=>{
   const {get,calls}=await page(t,'#list');
-  get('find-open').click();
-  assert.equal(get('finder').open,true);
+  assert.equal(get('find-form').closest('dialog'),null);
+  assert.ok(get('list-view').contains(get('find-word')));
   get('find-word').value='月影';
   get('find-tag').value='歌';
   get('find-form').requestSubmit();
   await settle();
-  assert.equal(get('finder').open,false);
+  assert.equal(get('find-word').value,'月影');
   assert.equal(calls.at(-1).url,'/api/posts?'+new URLSearchParams({q:'月影',tag:'歌'}));
+  [...get('shelf-tags').querySelectorAll('button')].find(button=>button.textContent==='秋').click();
+  await settle();
+  assert.equal(get('find-word').value,'月影');
+  assert.equal(get('find-tag').value,'秋');
+  assert.equal(calls.at(-1).url,'/api/posts?'+new URLSearchParams({q:'月影',tag:'秋'}));
   get('clear-filter').click();
+  assert.equal(get('find-word').value,'');
+  assert.equal(get('find-tag').value,'');
   await settle();
   assert.equal(calls.at(-1).url,'/api/posts');
 });

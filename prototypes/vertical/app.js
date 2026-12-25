@@ -139,26 +139,27 @@ $('share').onclick = async () => {
   }
 };
 let filters = {};
+let shelfChoices = [];
 let nextOffset = null;
 function findPosts(options) {
   filters = options;
+  $('find-word').value = options.q || '';
+  $('find-tag').value = options.tag || '';
+  $('find-error').hidden = true;
   nextOffset = null;
   authorAnchor = '';
-  publicPosts = [];
-  postsLoaded = false;
-  renderPosts();
-  $('articles').scrollLeft = 0;
+  $('articles').scrollTop = 0;
   if (location.hash !== '#list') location.hash = '#list';
   loadPublicPosts();
 }
 $('bookmarks').onclick = () => findPosts(filters.saved ? {} : { saved:true });
-$('clear-filter').onclick = () => findPosts({});
-$('find-open').onclick = () => {
-  $('find-word').value = filters.q || '';
-  $('find-tag').value = filters.tag || '';
-  $('find-error').hidden = true;
-  $('finder').showModal();
+$('clear-filter').onclick = () => {
+  findPosts({});
   $('find-word').focus();
+};
+$('find-form').oninput = () => {
+  $('find-error').hidden = true;
+  $('clear-filter').disabled = false;
 };
 $('find-form').onkeydown = event => {
   if (event.key === 'Enter' && (event.isComposing || event.keyCode === 229)) event.preventDefault();
@@ -169,7 +170,6 @@ $('find-form').onsubmit = event => {
   const tag = $('find-tag').value.trim().replace(/^[＃#]/,'');
   $('find-error').hidden = !tag || validTags([tag]);
   if (!$('find-error').hidden) { $('find-tag').focus(); $('find-tag').select(); return; }
-  $('finder').close();
   findPosts({q,tag});
 };
 function renderTags(container, tags) {
@@ -194,7 +194,19 @@ $('tag-open').onclick = () => {
   if (publicationBusy || assessmentBusy || recoveringDraft) return;
   $('tag-input').value = draftTags.join('、');
   $('tag-error').hidden = true;
-  $('tag-window').showModal();
+  if (!$('tag-form').hidden) return closeTagForm();
+  $('tag-form').hidden = false;
+  $('tag-open').setAttribute('aria-expanded','true');
+  $('tag-input').focus();
+};
+function closeTagForm() {
+  $('tag-form').hidden = true;
+  $('tag-open').setAttribute('aria-expanded','false');
+  $('tag-open').focus();
+}
+$('tag-close').onclick = closeTagForm;
+$('tag-form').onkeydown = event => {
+  if (event.key === 'Escape' && !event.isComposing) closeTagForm();
 };
 $('tag-form').onsubmit = event => {
   event.preventDefault();
@@ -209,10 +221,36 @@ $('tag-form').onsubmit = event => {
     hasUnsavedChanges = true;
     status('未保存');
   }
-  $('tag-window').close();
+  closeTagForm();
 };
 
 function renderPosts() {
+  const tags = [...new Set([...shelfChoices,...publicPosts.flatMap(post => post.tags || [])])];
+  if (filters.tag && !tags.includes(filters.tag)) tags.unshift(filters.tag);
+  const select = tag => {
+    $('find-tag').value = tag;
+    $('find-form').requestSubmit();
+  };
+  if ($('articles').hasAttribute('data-react-list')) {
+    window.dispatchEvent(new CustomEvent('kobunlog:posts', { detail: {
+      posts: publicPosts.map(post => ({
+        id:post.id, title:post.title, author:post.author_name, date:formatJapaneseDate(post.published_at),
+        reactions:post.reaction_counts ? topReactions(post.reaction_counts, REACTIONS, 5)
+          .map(item=>item.label + '　' + formatCount(post.reaction_counts[item.id])) : ['心　―'],
+      })),
+      tags, active:filters.tag || '', select, more:nextOffset === null ? null : () => loadPublicPosts(true),
+    }}));
+    return;
+  }
+  const shelf = $('shelf-tags');
+  shelf.replaceChildren();
+  for (const tag of ['', ...tags]) {
+    const button = document.createElement('button');
+    button.textContent = tag || 'すべて';
+    button.setAttribute('aria-pressed', String((filters.tag || '') === tag));
+    button.onclick = () => select(tag);
+    shelf.append(button);
+  }
   $('articles').replaceChildren();
   for (const sample of publicPosts) {
   const row = document.createElement('article');
@@ -236,7 +274,7 @@ function renderPosts() {
   author.textContent = sample.author_name;
   const dates = document.createElement('p');
   dates.className = 'article-dates vertical';
-  dates.textContent = dateMetadata(sample);
+  dates.textContent = formatJapaneseDate(sample.published_at);
   titleGroup.append(heading, author, dates);
   const tail = document.createElement('div'); tail.className = 'read-tail';
   tail.append(more);
@@ -296,10 +334,10 @@ let authorAnchor = '';
 async function loadPublicPosts(append = false) {
   const offset = append === true ? nextOffset : 0;
   const active = filters.q || filters.tag || filters.saved;
-  $('clear-filter').hidden = !active;
+  $('clear-filter').disabled = !active && !authorAnchor && !$('find-word').value && !$('find-tag').value;
   $('bookmarks').setAttribute('aria-pressed', String(!!filters.saved));
   const version = ++postsVersion;
-  const reopening = postsLoaded;
+  const reopening = postsLoaded && append === true;
   pageStatus('posts-status', postsLoaded ? '読み直しつつ…' : '文どもを読みつつ…');
   try {
     const ids = bookmarks();
@@ -320,6 +358,7 @@ async function loadPublicPosts(append = false) {
     const oldLeft = $('articles').scrollLeft;
     publicPosts = offset ? [...new Map([...publicPosts,...result.posts].map(post=>[post.id,post])).values()] : result.posts;
     postsLoaded = true;
+    if (!active && !authorAnchor) shelfChoices = [...new Set(publicPosts.flatMap(post=>post.tags || []))];
     renderPosts();
     $('articles').scrollLeft = oldLeft;
     $('empty-posts').textContent = filters.saved ? '読める栞なし' : active ? '該当なし' : '掲げし文、いまだなし。';
@@ -830,6 +869,8 @@ function loadDraft(draft) {
   closePreview(false);
   activeDraftId = draft.id;
   editingRevision = draft.cloudRevision || 0;
+  $('tag-form').hidden = true;
+  $('tag-open').setAttribute('aria-expanded','false');
   setTags(draft.tags);
   syncSaveButton();
   title.value = draft.title;
@@ -1043,7 +1084,13 @@ function saveDraft() {
     return false;
   }
 }
-$('save').addEventListener('click', () => currentUser ? saveCloudDraft() : saveDraft());
+$('save').addEventListener('click', () => {
+  if (!$('tag-form').hidden) {
+    $('tag-form').requestSubmit();
+    if (!$('tag-form').hidden) return;
+  }
+  return currentUser ? saveCloudDraft() : saveDraft();
+});
 
 // Native setSelectionRange does not reliably reveal a selection in a vertical
 // textarea. Measure a temporary, invisible copy; never overlay or rewrite input.
@@ -1188,7 +1235,8 @@ function addPaging(id) {
   new MutationObserver(update).observe(area, { childList: true, subtree: true });
   document.fonts.ready.then(update);
 }
-for (const id of ['articles', 'drafts', 'reading']) addPaging(id);
+for (const id of ['drafts', 'reading']) addPaging(id);
+window.addEventListener('kobunlog:list-ready',renderPosts);
 
 function closePreview(focus = true, locateIssue = false) {
   $('preview-panel').hidden = !sheet.classList.contains('parallel');
@@ -1988,6 +2036,10 @@ function lockPublication(locked) {
 }
 async function checkArticle(publish = false) {
   if (recoveringDraft || composing || assessmentBusy || publicationBusy) return;
+  if (!$('tag-form').hidden) {
+    $('tag-form').requestSubmit();
+    if (!$('tag-form').hidden) return;
+  }
   if (publish && !title.value.trim()) { checkStatus('先に題を記すべし。', 'error'); title.focus(); return; }
   if (!body.value.trim()) { checkStatus(assessmentErrors['empty-input'], 'error'); return; }
   if (!currentUser) {
@@ -2087,7 +2139,7 @@ $('publish').addEventListener('click', () => checkArticle(true));
 const guideWindow = $('guide-window');
 const guidePages = [
   ['文をひらく', '「書く」より「わが文」を開くべし。「新しく書く」は白紙より始む。下書きは「書きつづく」、掲げし文は「改む」より開くべし。'],
-  ['文を探す', '辞書の絵を押し、題・文のことば・作者の名を記すべし。公開札を選べば、同じ札の文をたどれる。'],
+  ['文を探す', '題・文のことば・作者の名を記し、辞書の絵を押すべし。公開札を選べば、同じ札の文をたどれる。'],
   ['栞と共有', '文を読みつつ「栞」を押せば、この端末に印を残す。名を替へても印は残る。「共有」は文のありかを人に伝ふるものなり。'],
   ['公開札', '「公開札」にて札を読点で区切り、八枚まで付けられる。文を掲ぐれば人に見ゆ。「文の類」は己のみ見るものなり。'],
   ['文の類', '「わが文」より「文の類」を開き、「類を加ふ」にて名を付け、文を選びて留むべし。'],
@@ -2184,6 +2236,7 @@ function route(focus = true) {
   const author = /^#author-([a-f0-9-]{36})$/i.exec(hash)?.[1] || '';
   if (!match && authorAnchor !== author) {
     filters = {};
+    $('find-word').value = $('find-tag').value = '';
     nextOffset = null;
     authorAnchor = author;
     publicPosts = [];

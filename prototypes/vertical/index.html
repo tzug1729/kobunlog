@@ -38,14 +38,24 @@
       <p id="offline-notice" class="vertical" role="status" hidden>今はつながらず。文を留め掲ぐるには、つなぎ直すべし。</p>
       <p id="navigation-status" class="vertical" role="status" hidden></p>
       <section id="list-view" class="workspace" aria-labelledby="list-heading">
-        <div class="tools">
-          <div class="page-heading"><div class="page-heading-actions"><h1 id="list-heading">文ども</h1>
-            <button id="find-open" aria-label="公開された文を探す" aria-haspopup="dialog"><img alt="" width="38" height="38" src="/art/dictionary.webp">探す</button>
-            <button id="bookmarks" aria-pressed="false" aria-label="この端末の栞を開く">栞</button>
-            <button id="clear-filter" hidden>すべて</button></div><p id="posts-status" class="page-status" role="status"></p></div>
-          <p id="list-help" class="sr-only">左右へたどり、文を選ぶべし。</p>
-        </div>
-        <div class="list-paper paper"><p id="empty-posts" class="list-state" hidden>掲げし文、いまだなし。</p><div id="articles" role="region" tabindex="0" aria-labelledby="list-heading" aria-describedby="list-help"></div></div>
+        <aside class="tools search-panel" aria-label="記事の検索と栞">
+  <div class="search-heading">
+    <h1 id="list-heading">文ども</h1>
+    <button id="bookmarks" type="button" aria-pressed="false" aria-label="この端末の栞を開く"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 3h14v18l-7-5-7 5z"/></svg>栞</button>
+  </div>
+  <form id="find-form" role="search" aria-label="公開された文を探す">
+    <label>語句・作者<input id="find-word" maxlength="160" autocomplete="off" enterkeyhint="search" placeholder="題・本文・作者名"></label>
+    <label>公開札<input id="find-tag" maxlength="40" autocomplete="off" enterkeyhint="search" placeholder="日記、歌など一枚"></label>
+    <div class="search-commands">
+      <button id="find-submit" class="primary" type="submit"><img alt="" width="34" height="34" src="/art/dictionary.webp">探す</button>
+      <button id="clear-filter" type="button">解除</button>
+    </div>
+  </form>
+  <p id="find-error" role="alert" hidden>札は一枚、二十字まで</p>
+  <p id="posts-status" class="page-status" role="status"></p>
+  <p id="list-help" class="sr-only">題を押して文を開くべし。</p>
+</aside>
+<div id="shelf-tags" class="shelf-tags"></div><div class="list-paper paper"><p id="empty-posts" class="list-state" hidden>掲げし文、いまだなし。</p><div id="articles" role="region" tabindex="0" aria-labelledby="list-heading" aria-describedby="list-help"></div></div>
       </section>
       <section id="read-view" class="workspace" aria-labelledby="read-heading" hidden>
         <div class="tools">
@@ -100,8 +110,14 @@
 
 
           </div>
-          <button id="tag-open" type="button" aria-haspopup="dialog">公開札</button>
-          <details id="document-info">
+          <button id="tag-open" type="button" aria-controls="tag-form" aria-expanded="false">公開札</button>
+<form id="tag-form" hidden>
+  <label>公開札<textarea id="tag-input" placeholder="月、秋、歌"></textarea></label>
+  <p>読点で区切り、各二十字まで。八枚まで。</p>
+  <p id="tag-error" role="alert" hidden></p>
+  <button class="primary">付ける</button><button type="button" id="tag-close">取消</button>
+</form>
+<details id="document-info">
             <summary class="vertical">文のこと</summary>
             <div class="document-actions paper">
               <p id="draft-details" class="draft-details vertical"></p>
@@ -262,24 +278,6 @@
         <p id="guide-position" class="vertical" role="status"></p>
         <button id="guide-next" type="button">次の頁へ</button>
       </div>
-    </dialog>
-    <dialog id="finder" class="index-window paper" aria-labelledby="find-heading">
-      <form id="find-form">
-        <h2 id="find-heading">文を探す</h2>
-        <label>語句・作者<input id="find-word" maxlength="160" autocomplete="off"></label>
-        <label>公開札<input id="find-tag" maxlength="40" autocomplete="off"></label>
-        <p id="find-error" role="alert" hidden>札は一枚、二十字まで</p>
-        <button class="primary">探す</button><button type="button" data-dismiss>閉じる</button>
-      </form>
-    </dialog>
-    <dialog id="tag-window" class="index-window paper" aria-labelledby="tag-heading">
-      <form id="tag-form">
-        <h2 id="tag-heading">公開札</h2>
-        <label>投稿時に公開するタグ<textarea id="tag-input" placeholder="月、秋、歌"></textarea></label>
-        <p>読点で区切り、各二十字まで。八枚まで。</p>
-        <p id="tag-error" role="alert" hidden></p>
-        <button class="primary">付ける</button><button type="button" data-dismiss>閉じる</button>
-      </form>
     </dialog>
     <dialog id="share-window" class="index-window paper" aria-label="共有"><label>文のリンク<input id="share-link" readonly></label><button data-dismiss>閉じる</button></dialog>
     <div id="scroll-notice" hidden><span id="notice-text" role="status" aria-atomic="true"></span><button id="notice-close" aria-label="知らせを閉じる">×</button></div>
