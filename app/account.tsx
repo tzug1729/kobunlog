@@ -154,7 +154,7 @@ export default function Account() {
           </button>
           <button data-setting="password">合ひことばを改む</button>
           <a className="vertical" href="#categories">
-            文の類
+            下書きの分類
           </a>
         </div>
         <button id="account-refresh" hidden>

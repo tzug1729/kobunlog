@@ -64,21 +64,18 @@
             <button id="share" disabled><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 15V2m-5 5 5-5 5 5M6 10H3v11h18V10h-3"/></svg>共有</button></div><p id="read-status" class="page-status" role="status"></p></div>
           <p id="read-help" class="sr-only">文は右より左へ続く。左右へたどりて読むべし。</p>
         </div>
-        <div class="reading-shell paper" hidden><aside class="reaction-bar" aria-label="文への心"><div id="reaction-buttons"></div><button id="reaction-add" aria-controls="reaction-window" type="button" aria-haspopup="dialog">心を添ふ</button></aside><article id="reading" class="reading vertical" tabindex="0" aria-describedby="read-help">
-          <div class="read-title"><h1 id="read-heading" class="vertical"></h1><a id="read-author" class="author vertical"></a><p id="read-dates" class="article-dates vertical"></p><div id="read-tags" class="tag-list"></div></div><div id="read-body" class="prose"></div>
+        <div class="reading-shell paper" hidden><article id="reading" class="reading vertical" tabindex="0" aria-describedby="read-help">
+          <div class="read-title"><h1 id="read-heading" class="vertical"></h1><div id="reaction-buttons" role="group" aria-label="反応を選ぶ。再び押して取り消す"></div><button id="reaction-refresh" type="button" hidden>読み直す</button><a id="read-author" class="author vertical"></a><p id="read-dates" class="article-dates vertical"></p><div id="read-tags" class="tag-list"></div></div><div id="read-body" class="prose"></div>
         </article></div>
       </section>
       <section id="drafts-view" class="workspace" aria-labelledby="drafts-heading" hidden>
         <div class="tools">
           <div class="page-heading"><div class="page-heading-actions"><h1 id="drafts-heading">わが文</h1><button id="new-draft" class="primary" type="button">新しく書く</button></div><p id="drafts-status" class="page-status" role="status"></p></div>
           <div class="drafts-controls">
-            <a class="vertical" href="#categories">文の類</a>
+            <a class="vertical" href="#categories">下書きの分類</a>
             <p id="cloud-state" class="sr-only">下書き</p>
-            
-            
           </div>
 
-          
         </div>
         <div class="drafts-paper paper">
           <div class="drafts-list-area">
@@ -132,20 +129,17 @@
           </div>
         </aside>
         <div class="writing-surface">
-          <div class="sheet-modes">
+          <div class="format-band" id="format-band">
+            <div class="format-dock">
+              <div id="format-tools" class="paper" role="group" aria-label="文を書く道具">
+<div class="sheet-modes">
             <button id="focus-mode" type="button" aria-pressed="false">筆に集中す</button>
             <button id="parallel-mode" type="button" aria-pressed="false">並べて見る</button>
           </div>
-          <div class="format-band" id="format-band">
-            <div class="format-dock">
-              <button id="format-toggle" type="button" aria-expanded="false" aria-controls="format-tools">道具を開く</button>
-              <div id="format-tools" class="paper" role="group" aria-label="文を書く道具" hidden>
                 <div id="format-note" role="status"></div>
                 <fieldset id="format-toolbar" aria-label="本文の道具">
-                  <button type="button" data-format="poem" aria-describedby="poem-tip">歌を添ふ</button>
-                  <button type="button" data-format="modern" aria-describedby="modern-tip">今の語を囲む</button>
-                  <button type="button" aria-controls="format-inline" aria-expanded="false">飾り</button>
-                  <button type="button" aria-controls="format-lines" aria-expanded="false">段落</button>
+                  <button type="button" data-format="poem">歌を添ふ</button>
+                  <button type="button" data-format="modern">今の語を囲む</button>
                   <button type="button" id="undo">前に戻す</button>
                   <button type="button" id="redo">また進む</button>
                   <div id="format-inline" role="group" aria-label="選びし文字">
@@ -158,8 +152,6 @@
                     <button type="button" data-format="quote">文を引く</button>
                     <button type="button" data-format="list">箇条に記す</button>
                   </div>
-                  <small id="poem-tip">一句ごとに改行す</small>
-                  <small id="modern-tip">%%スマホ%%<br>五十字まで</small>
                 </fieldset>
               </div>
             </div>
@@ -187,17 +179,17 @@
         </div>
       </section>
       <section class="paper" id="categories-view" aria-labelledby="cat-heading" hidden>
-        <h1 id="cat-heading">文の類</h1>
+        <h1 id="cat-heading">下書きの分類</h1>
 
-        <button type="button" id="cat-add" class="primary">類を加ふ</button>
+        <button type="button" id="cat-add" class="primary">分類を作る</button>
         <button type="button" id="cat-reload" hidden>読み直す</button>
         <p id="cat-status" role="status"></p>
         <form id="cat-form" hidden novalidate>
-          <label for="cat-name">類の名</label>
+          <label for="cat-name">分類名</label>
           <input id="cat-name" required autocomplete="off" placeholder="日記、随筆、歌など">
           <button type="submit" class="primary">留む</button>
           <button type="button" id="cat-close">やむ</button>
-          <div id="cat-drafts" role="group" aria-label="この類に入るる文"></div>
+          <div id="cat-drafts" role="group" aria-label="分類する下書き"></div>
         </form>
         <div id="cat-list"></div>
       </section>
@@ -239,9 +231,7 @@
         <div class="auth-footer"><div id="auth-help" class="sr-only"><p id="username-help" class="vertical" hidden>名は日本のことばにて、一つより三十まで。同じ名もよし。</p><p id="email-help" class="vertical">宛てには半角の英字・数字と @ . + などのしるしを用ゐるべし。</p><p id="password-help" class="vertical">合ひことばは半角の英字・数字のみ。八つ以上とし、よその国の字と数を交ふべし。</p></div>
         <ul id="password-rules" aria-label="合ひことばの定め" hidden><li><label><input id="password-length" type="checkbox" disabled>八つ以上</label></li><li><label><input id="password-letter" type="checkbox" disabled>英字あり</label></li><li><label><input id="password-number" type="checkbox" disabled>数あり</label></li><li><label><input id="password-characters" type="checkbox" disabled>ほかを交へず</label></li></ul>
         <div class="auth-actions"><button id="auth-submit" class="primary" type="submit">入る</button><button id="auth-back" type="button" hidden>入り口へ</button></div><div class="auth-modes" role="group" aria-label="入り方"><button id="auth-mode-login" type="button" hidden>入り口へ</button><button id="auth-mode-signup" type="button">初めて名を記す</button></div></div>
-        
       </form>
-    
       </div><aside class="dialog-status" aria-label="知らせ"><p id="auth-status" class="vertical" role="status"></p></aside>
     </dialog>
     <section id="account-window" class="paper" aria-labelledby="account-heading" hidden>
@@ -250,7 +240,7 @@
         <button data-setting="name">名　<span id="account-current-name"></span></button>
         <button data-setting="email">便りの宛て　<span id="account-current-email"></span></button>
         <button data-setting="password">合ひことばを改む</button>
-        <a class="vertical" href="#categories">文の類</a>
+        <a class="vertical" href="#categories">下書きの分類</a>
       </div>
       <button id="account-refresh" hidden>読み直す</button>
       <div id="account-editor" hidden>
@@ -261,10 +251,6 @@
       </div>
       <p id="account-status" class="vertical" role="status"></p>
     </section>
-    <dialog id="reaction-window" class="paper" aria-labelledby="reaction-heading">
-      <header class="dialog-header"><h2 id="reaction-heading" class="vertical">心を添ふ</h2><button id="reaction-close" type="button">閉づ</button><button id="reaction-refresh" type="button">読み直す</button></header>
-      <div id="reaction-choices" role="group" aria-label="心を選ぶ。再び押して取り消す" class="reaction-choices"></div><p id="reaction-dialog-status" class="vertical" role="status"></p>
-    </dialog>
     <dialog id="guide-window" class="paper" aria-labelledby="guide-heading">
       <header class="dialog-header">
         <h2 id="guide-heading" class="vertical">手引き</h2>

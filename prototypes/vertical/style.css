@@ -1295,3 +1295,141 @@ footer span { background: var(--canvas); padding: 6px; }
 @media (forced-colors: active) {
   #articles .article-row, #empty-posts { mix-blend-mode: normal; border: 1px solid CanvasText; }
 }
+
+/* 紙面の外に置く操作札 */
+.site-header nav { align-items: flex-start; }
+.site-header nav a, .site-header #auth-open, .site-header summary,
+#drafts-view .drafts-controls a, .workspace:not(#list-view) > .tools,
+#format-tools .sheet-modes button, #format-toolbar button {
+  border: 1px solid var(--separator);
+  background-color: var(--surface);
+  background-image: var(--paper-grain);
+  border-radius: 6px;
+  box-shadow: 0 2px 4px #4a291513;
+}
+.site-header nav a[data-nav] {
+  flex: none;
+  box-sizing: border-box;
+  height: 82px;
+  width: 44px;
+  padding: 4px;
+  writing-mode: vertical-rl;
+}
+.site-header nav a[aria-current=page] {
+  background: var(--accent);
+  color: var(--surface);
+  text-decoration: none;
+}
+.workspace:not(#list-view) > .tools { padding: 8px; border: 3px double var(--separator); }
+.drafts-controls a { padding: 10px 6px; text-decoration: none; }
+#read-view.workspace { grid-template-columns: minmax(0,1fr); gap: 10px; }
+#read-view.workspace > .tools { grid-area: 1 / 1; width: 100%; justify-content: flex-start; }
+#read-view .page-heading, #read-view .page-heading-actions {
+  width: auto;
+  flex-flow: row-reverse wrap;
+  gap: 12px;
+  align-items: center;
+}
+#read-view .page-heading-actions :is(#bookmark,#share) {
+  writing-mode: vertical-rl;
+  height: 94px;
+  width: 48px;
+  justify-content: flex-start;
+  margin: 0;
+  padding: 10px 0;
+}
+#read-view .page-heading-actions svg { width: 20px; height: 20px; flex: none; }
+#read-view .reading-shell { grid-area: 2 / 1; display: block; --reaction-rail: 0px; }
+#reading #reaction-buttons {
+  display: grid;
+  grid-template-columns: repeat(2, max-content);
+  align-content: start;
+  flex: none;
+  gap: 8px;
+  max-height: 100%;
+  overflow: auto;
+  padding: 4px;
+}
+#reading #reaction-buttons button {
+  display: flex;
+  flex-flow: row-reverse nowrap;
+  align-items: center;
+  width: auto;
+  min-width: 80px;
+  min-height: 60px;
+  height: auto;
+  padding: 6px;
+  gap: 6px;
+  background: var(--surface);
+  border: 1px solid var(--separator);
+  border-radius: 9px;
+}
+#reading #reaction-buttons button[aria-pressed=true] {
+  background: #f8e6cd;
+  border: 3px double var(--accent);
+  padding: 4px;
+}
+#reading #reaction-buttons img { width: 44px; height: 44px; object-fit: contain; }
+#reading #reaction-buttons span, #articles .reaction-counts span {
+  writing-mode: vertical-rl;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+#articles .article-title .reaction-counts {
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  align-items: center;
+  max-width: none;
+  width: 36px;
+  gap: 10px;
+  padding: 4px 0;
+  height: fit-content;
+  max-height: 100%;
+  overflow: auto;
+  background: #fffaf0bc;
+  border: 1px solid var(--separator);
+  border-radius: 18px;
+}
+#articles .reaction-counts img { width: 28px; height: 28px; object-fit: contain; }
+#format-band, #format-band .format-dock, #format-band #format-tools {
+  position: static;
+  pointer-events: auto;
+  width: 100%;
+  max-width: 100%;
+  max-height: none;
+  animation: none;
+}
+#format-band #format-tools {
+  display: flex;
+  flex-direction: row-reverse;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 8px;
+  margin-bottom: 10px;
+}
+#format-tools .sheet-modes, #format-tools #format-toolbar {
+  display: flex;
+  position: static;
+  flex: none;
+  flex-flow: row-reverse nowrap;
+  width: max-content;
+  gap: 6px;
+  padding: 0;
+  margin: 0;
+}
+#format-tools .sheet-modes { order: 2; border-right: 1px solid var(--separator); padding-right: 8px; }
+#format-toolbar [role=group] { display: contents; }
+#format-tools :is(.sheet-modes,#format-toolbar) button {
+  writing-mode: vertical-rl;
+  height: 120px;
+  width: 44px;
+  font-size: 15px;
+  padding: 4px;
+}
+#format-note:empty { display: none; }
+#format-note:not(:empty) { writing-mode: vertical-rl; height: 120px; flex: none; }
+.writing-surface #editor-fields { padding-right: 16px; }

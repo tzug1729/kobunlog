@@ -86,17 +86,6 @@ export default function Reading() {
           </p>
         </div>
         <div className="reading-shell paper" hidden>
-          <aside className="reaction-bar" aria-label="文への心">
-            <div id="reaction-buttons"></div>
-            <button
-              id="reaction-add"
-              aria-controls="reaction-window"
-              type="button"
-              aria-haspopup="dialog"
-            >
-              心を添ふ
-            </button>
-          </aside>
           <article
             id="reading"
             className="reading vertical"
@@ -105,6 +94,14 @@ export default function Reading() {
           >
             <div className="read-title">
               <h1 id="read-heading" className="vertical"></h1>
+              <div
+                id="reaction-buttons"
+                role="group"
+                aria-label="反応を選ぶ。再び押して取り消す"
+              ></div>
+              <button id="reaction-refresh" type="button" hidden>
+                読み直す
+              </button>
               <a id="read-author" className="author vertical"></a>
               <p id="read-dates" className="article-dates vertical"></p>
               <div id="read-tags" className="tag-list"></div>

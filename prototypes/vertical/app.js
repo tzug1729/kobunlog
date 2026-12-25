@@ -1,4 +1,4 @@
-import { REACTIONS, directReactions, topReactions } from './reactions.js';
+import { REACTIONS, topReactions } from './reactions.js';
 import { validTags, parseContent, excerptContent, assessmentHighlights, isPublicationApproved, applyFormat, readDraftStore, migrateLegacyDraft, upsertDraft, passwordRequirements, mergeIssueRanges, isAssessmentWarning, displayNameInput, emailInput, createSaveFeedback, formatJapaneseDate, formatCount } from './content.js';
 
 const $ = (id) => document.getElementById(id);
@@ -235,8 +235,8 @@ function renderPosts() {
     window.dispatchEvent(new CustomEvent('kobunlog:posts', { detail: {
       posts: publicPosts.map(post => ({
         id:post.id, title:post.title, author:post.author_name, date:formatJapaneseDate(post.published_at),
-        reactions:post.reaction_counts ? topReactions(post.reaction_counts, REACTIONS, 5)
-          .map(item=>item.label + '　' + formatCount(post.reaction_counts[item.id])) : ['心　―'],
+        reactions:topReactions(post.reaction_counts, REACTIONS, 3)
+          .map(item=>({...item,count:formatCount(post.reaction_counts[item.id])})),
       })),
       tags, active:filters.tag || '', select, more:nextOffset === null ? null : () => loadPublicPosts(true),
     }}));
@@ -280,26 +280,13 @@ function renderPosts() {
   tail.append(more);
   const counts = document.createElement('div');
   counts.className = 'reaction-counts';
-  if (sample.reaction_counts == null) {
-    const unknown = document.createElement('span');
-    unknown.className = 'vertical';
-    const visual = document.createElement('span');
-    visual.textContent = '心　―';
-    visual.setAttribute('aria-hidden', 'true');
-    const spoken = document.createElement('span');
-    spoken.className = 'sr-only';
-    spoken.textContent = '心の数、読み取り得ず';
-    unknown.append(visual, spoken);
-    counts.append(unknown);
-  } else {
-    for (const item of topReactions(sample.reaction_counts, REACTIONS, 5)) {
-      const line = document.createElement('span');
-      line.className = 'vertical';
-      line.textContent = item.label + '　' + formatCount(sample.reaction_counts[item.id]);
-      counts.append(line);
-    }
+  for (const item of topReactions(sample.reaction_counts, REACTIONS, 3)) {
+    const line = document.createElement('span'), image = document.createElement('img');
+    image.src = item.image; image.alt = item.label;
+    line.append(image, formatCount(sample.reaction_counts[item.id]));
+    counts.append(line);
   }
-  if (counts.children.length) tail.append(counts);
+  if (counts.children.length) heading.after(counts);
   link.append(titleGroup, excerpt, tail);
   row.append(link);
   if (sample.tags?.length) {
@@ -435,9 +422,8 @@ let reactionVersion = 0;
 let reactionBusy = false;
 let reactionState = { counts: {}, selected: [] };
 let reactionLoaded = false;
-function reactionMessage(message) { pageStatus('read-status', message); $('reaction-dialog-status').textContent = message; }
-// Keep direct targets stable until the reader opens the picker or reloads.
-let reactionRail = null;
+function reactionMessage(message) { pageStatus('read-status', message); }
+// Preserve focus and button order when counts change.
 function reactionButton(item) {
   const button = document.createElement('button');
   button.type = 'button';
@@ -449,60 +435,29 @@ function reactionButton(item) {
     image.addEventListener('error', () => { image.hidden = true; });
     button.append(image);
   }
-  const label = document.createElement('span');
-  label.textContent = item.label;
-  button.append(label, document.createElement('span'), document.createElement('small'));
+  button.append(document.createElement('span'));
   button.addEventListener('click', () => setReaction(item.id));
   return button;
 }
-function syncReactionRail() {
-  if ($('read-view').hidden) return;
-  const bar = document.querySelector('.reaction-bar');
-  const header = document.querySelector('.site-header').getBoundingClientRect().height;
-  const top = Math.max(bar.getBoundingClientRect().top,header + 16);
-  bar.style.maxHeight = Math.max(68,Math.min($('reading').clientHeight,window.innerHeight - top - 16)) + 'px';
-}
-window.addEventListener('scroll',syncReactionRail,{passive:true});
-window.addEventListener('resize',syncReactionRail);
-const reactionObserver = new ResizeObserver(syncReactionRail);
-for (const selector of ['.reading-shell', '.site-header', '#read-status']) {
-  reactionObserver.observe(document.querySelector(selector));
-}
 function renderReactions() {
-  if (!reactionLoaded || $('reaction-window').open) reactionRail = null;
-  const rail = reactionRail ?? directReactions(reactionState.counts);
-  if (reactionLoaded && !$('reaction-window').open) reactionRail = rail;
   $('reaction-refresh').disabled = reactionBusy;
-  $('reaction-refresh').hidden = reactionLoaded;
-  for (const [container, items] of [
-    [$('reaction-buttons'), rail],
-    [$('reaction-choices'), REACTIONS],
-  ]) {
-    if (container.children.length !== items.length ||
-        items.some((item, i) => container.children[i].dataset.reactionId !== item.id)) {
-      container.replaceChildren(...items.map(reactionButton));
-    }
-    items.forEach((item, i) => {
-      const button = container.children[i];
-      const selected = reactionState.selected.includes(item.id);
-      const count = formatCount(reactionLoaded ? reactionState.counts[item.id] || 0 : null);
-      button.setAttribute('aria-pressed', String(selected));
-      button.setAttribute('aria-label', item.label + ' ' + (reactionLoaded ? count : '数を読み取り得ず'));
-      button.setAttribute('aria-disabled', String(reactionBusy || !reactionLoaded));
-      button.setAttribute('aria-busy', String(reactionBusy));
-      button.lastElementChild.previousElementSibling.textContent = count;
-      button.lastElementChild.textContent = reactionBusy ? '待つ' : selected ? '添へたり' : '';
-    });
+  $('reaction-refresh').hidden = reactionLoaded || reactionBusy;
+  const container = $('reaction-buttons'), items = REACTIONS;
+  if (container.children.length !== items.length ||
+      items.some((item, i) => container.children[i].dataset.reactionId !== item.id)) {
+    container.replaceChildren(...items.map(reactionButton));
   }
-  syncReactionRail();
+  items.forEach((item, i) => {
+    const button = container.children[i];
+    const selected = reactionState.selected.includes(item.id);
+    const count = formatCount(reactionLoaded ? reactionState.counts[item.id] || 0 : null);
+    button.setAttribute('aria-pressed', String(selected));
+    button.setAttribute('aria-label', item.label + ' ' + (reactionLoaded ? count : '数を読み取り得ず'));
+    button.setAttribute('aria-disabled', String(reactionBusy || !reactionLoaded));
+    button.setAttribute('aria-busy', String(reactionBusy));
+    button.lastElementChild.textContent = count;
+  });
 }
-$('reaction-add').addEventListener('click', () => {
-  $('reaction-dialog-status').textContent = reactionLoaded ? '' : '心を読み直すべし。';
-  $('reaction-window').showModal();
-  renderReactions();
-});
-$('reaction-close').addEventListener('click', () => $('reaction-window').close());
-$('reaction-window').addEventListener('close', () => $('reaction-add').focus({ preventScroll: true }));
 $('reaction-refresh').addEventListener('click', async () => {
   if (!reactionBusy && reactionPostId) await loadReactions(reactionPostId);
 });
@@ -513,7 +468,7 @@ function validReactions(data) {
 }
 async function loadReactions(id) {
   const version = ++reactionVersion; reactionPostId = id; reactionBusy = true;
-  reactionLoaded = false; renderReactions(); reactionMessage('読み直しつつ…');
+  reactionLoaded = false; renderReactions(); reactionMessage('');
   try {
     const data = await cloudRequest('/api/reactions?postId=' + encodeURIComponent(id));
     if (version !== reactionVersion || location.hash !== '#read-' + id) return;
@@ -528,7 +483,7 @@ async function setReaction(reactionId) {
   if (!currentUser) { openAuth('心を寄するには、先に入るべし。'); return; }
   const id = reactionPostId, owner = currentUser.id, version = ++reactionVersion;
   const active = !reactionState.selected.includes(reactionId);
-  reactionBusy = true; renderReactions(); reactionMessage('留めつつ…');
+  reactionBusy = true; renderReactions(); reactionMessage('');
   try {
     const data = await cloudRequest('/api/reactions', {method:'POST',body:JSON.stringify({postId:id,reactionId,active})});
     if (currentUser?.id !== owner) return;
@@ -544,8 +499,7 @@ async function setReaction(reactionId) {
     reactionState = data;
     reactionLoaded = true;
     const feedback = active ? '心を留めたり。' : '心を取り消したり。';
-    if ($('reaction-window').open) reactionMessage(feedback);
-    else { reactionMessage(''); notifyReader(feedback); }
+    reactionMessage(''); notifyReader(feedback);
     const count = Object.values(data.counts).reduce((sum,value)=>sum+value,0);
     for (const draft of [...draftStore.drafts]) if (draft.publishedPostId === id) persistDraft({...draft,reactionTotal:count});
     renderDrafts(); renderDraftDetails();
@@ -659,7 +613,7 @@ function discardDrafts(ids, key = storageKey) {
       hasUnsavedChanges = true;
       invalidateAssessment();
       closePreview(false);
-      setFormatOpen(false);
+
       $('format-band').hidden = $('editor-options').hidden = true;
       $('document-info').hidden = true;
       $('deleted-editor').hidden = false;
@@ -863,7 +817,7 @@ document.addEventListener('click', event => {
 
 function loadDraft(draft) {
   setParallel(false);
-  setFormatOpen(false);
+
   invalidateAssessment();
   checkStatus('');
   closePreview(false);
@@ -927,7 +881,7 @@ function moveHistory(direction) {
   body.scrollTop = value.top;
   dirty();
   updateHistoryButtons();
-  setFormatOpen(false);
+
 }
 $('undo').addEventListener('click', () => moveHistory(-1));
 $('redo').addEventListener('click', () => moveHistory(1));
@@ -938,9 +892,9 @@ function formatSelection(command) {
   let result;
   try { result = applyFormat(body.value, body.selectionStart, body.selectionEnd, command); }
   catch (error) {
-    setFormatOpen(true);
+
     $('format-note').textContent = error.message;
-    placeFormatPanel();
+
     return;
   }
   body.value = result.source;
@@ -959,7 +913,7 @@ body.addEventListener('keydown', (event) => {
     return;
   }
   const command = !event.shiftKey && ({b:'strong',i:'emphasis','`':'code'})[key];
-  if (command) { event.preventDefault(); if (formatSelection(command)) setFormatOpen(false); }
+  if (command) { event.preventDefault(); formatSelection(command); }
 });
 for (const button of document.querySelectorAll('[data-format]')) {
   const shortcut = {strong:'B',emphasis:'I',code:'`'}[button.dataset.format];
@@ -968,86 +922,19 @@ for (const button of document.querySelectorAll('[data-format]')) {
     button.title = 'Ctrl / ⌘ + ' + shortcut;
     button.setAttribute('aria-keyshortcuts', 'Control+' + shortcut + ' Meta+' + shortcut);
   }
-  button.addEventListener('click', () => { if (formatSelection(button.dataset.format)) setFormatOpen(false); });
+  button.addEventListener('click', () => { formatSelection(button.dataset.format); });
 }
-function preserveEditorFocus(event) {
-  if (document.activeElement === title || document.activeElement === body) event.preventDefault();
-}
-$('format-toggle').addEventListener('pointerdown', preserveEditorFocus);
-$('format-toggle').addEventListener('mousedown', preserveEditorFocus);
 function syncFormatTarget() {
   $('format-toolbar').disabled = lastFocusedField !== body || composing || body.disabled;
-  $('format-note').textContent = lastFocusedField === title ? '本文にて用ゐる' : '';
+  $('format-note').textContent = '';
 }
-for (const trigger of $('format-toolbar').querySelectorAll('[aria-controls]')) {
-  trigger.addEventListener('click', () => {
-    const expand = trigger.getAttribute('aria-expanded') !== 'true';
-    for (const button of $('format-toolbar').querySelectorAll('[aria-controls]')) {
-      button.setAttribute('aria-expanded', String(expand && button === trigger));
-    }
-    placeFormatPanel();
-    if (expand) $(trigger.getAttribute('aria-controls')).querySelector('button').focus();
-  });
-}
-function setFormatOpen(open) {
-  $('format-tools').hidden = !open;
-  $('format-toggle').setAttribute('aria-expanded', String(open));
-  $('format-toggle').textContent = open ? '道具を閉づ' : '道具を開く';
-  if (open) {
-    syncFormatTarget();
-    placeFormatPanel();
-  }
-}
-function placeFormatPanel() {
-  const panel = $('format-tools');
-  if (panel.hidden) return;
-  const tabTop = $('format-toggle').getBoundingClientRect().top;
-  const headerBottom = document.querySelector('.site-header').getBoundingClientRect().bottom;
-  panel.style.maxWidth = Math.max(0, $('format-toggle').getBoundingClientRect().left
-    - $('editor-fields').getBoundingClientRect().left) + 'px';
-  const bottom = Math.min(innerHeight, $('editor-fields').getBoundingClientRect().bottom) - 8;
-  const limit = bottom - panel.offsetHeight;
-  const top = Math.max(headerBottom + 8, Math.min(tabTop, limit));
-  const rect = body.getBoundingClientRect();
-  const overlap = lastFocusedField === body && rect.top < top + panel.offsetHeight && rect.bottom > top;
-  const offset = (overlap ? Math.max(top, limit) : top) - tabTop;
-  panel.style.setProperty('--tool-panel-offset', offset + 'px');
-}
-window.addEventListener('scroll', placeFormatPanel, { passive: true });
-window.addEventListener('resize', placeFormatPanel);
-function returnToEditor() {
-  const field = lastFocusedField;
-  const left = field.scrollLeft;
-  const top = field.scrollTop;
-  field.focus({ preventScroll: true });
-  field.scrollLeft = left;
-  field.scrollTop = top;
-}
-$('format-toggle').addEventListener('click', event => {
-  if (recoveringDraft || $('editor-fields').hidden) return;
-  const open = $('format-tools').hidden;
-  setFormatOpen(open);
-  if (event.detail === 0) {
-    if (open && !composing && lastFocusedField === body) {
-      [...$('format-tools').querySelectorAll('button:enabled')].find(button => button.offsetWidth)?.focus({ preventScroll: true });
-    }
-    else if (!open && !composing) returnToEditor();
-  }
-});
-document.addEventListener('keydown', event => {
-  if (event.key !== 'Escape' || event.isComposing || composing || $('format-tools').hidden
-    || $('write-view').hidden || document.querySelector('dialog[open]')) return;
-  event.preventDefault();
-  setFormatOpen(false);
-  returnToEditor();
-});
 title.addEventListener('input', dirty);
 body.addEventListener('input', dirty);
 for (const field of [title, body]) {
   field.addEventListener('focus', () => {
     lastFocusedField = field;
     syncFormatTarget();
-    placeFormatPanel();
+
   });
   field.addEventListener('compositionstart', () => {
     composing = true;
@@ -1184,58 +1071,6 @@ body.addEventListener('scroll', () => {
 });
 body.addEventListener('compositionend', refreshParallel);
 
-function addPaging(id) {
-  const area = $(id);
-  const pages = document.createElement('div');
-  pages.className = 'page-turn';
-  pages.hidden = true;
-  const next = document.createElement('button');
-  const back = document.createElement('button');
-  const count = document.createElement('span');
-  count.className = 'vertical';
-  const reading = id === 'reading';
-  next.textContent = reading ? '続きへ' : '次の文へ';
-  back.textContent = reading ? '前へ' : '前の文へ';
-  for (const button of [next, back]) {
-    button.type = 'button';
-    button.setAttribute('aria-controls', id);
-  }
-  pages.append(back, count, next);
-  area.closest('.workspace').querySelector('.page-heading-actions').append(pages);
-  function update() {
-    const max = area.scrollWidth - area.clientWidth;
-    pages.hidden = !area.clientWidth || max <= 2;
-    if (pages.hidden) return;
-    const offset = Math.abs(area.scrollLeft);
-    back.disabled = offset < 2;
-    next.disabled = offset >= max - 2;
-    if (reading) return;
-    const edge = area.getBoundingClientRect().right;
-    const rows = [...area.children];
-    const index = rows.findIndex(row => row.getBoundingClientRect().left < edge - 32);
-    const visible = rows.filter(row => row.getBoundingClientRect().right > edge - area.clientWidth + 32
-      && row.getBoundingClientRect().left < edge - 32);
-    const last = index + visible.length;
-    count.textContent = formatCount(index + 1) + (visible.length > 1 ? '〜' + formatCount(last) : '') + '／' + formatCount(rows.length);
-  }
-  function turn(step) {
-    const page = Math.max(48, area.clientWidth - 48);
-    const edge = area.getBoundingClientRect().right;
-    const padding = parseFloat(getComputedStyle(area).paddingRight);
-    const distances = reading ? [] : [...area.children]
-      .map(row => step * (edge - row.getBoundingClientRect().right - padding))
-      .filter(delta => delta > 4);
-    const distance = Math.min(...distances);
-    area.scrollBy({left: -step * (distance <= area.clientWidth ? distance : page)});
-  }
-  next.onclick = () => turn(1);
-  back.onclick = () => turn(-1);
-  area.addEventListener('scroll', update, { passive: true });
-  new ResizeObserver(update).observe(area);
-  new MutationObserver(update).observe(area, { childList: true, subtree: true });
-  document.fonts.ready.then(update);
-}
-for (const id of ['drafts', 'reading']) addPaging(id);
 window.addEventListener('kobunlog:list-ready',renderPosts);
 
 function closePreview(focus = true, locateIssue = false) {
@@ -1261,7 +1096,7 @@ function closePreview(focus = true, locateIssue = false) {
 function openPreview() {
   const position = sourcePosition();
   setParallel(false);
-  setFormatOpen(false);
+
   if (composing) {
     previewPending = true;
     return;
@@ -2141,12 +1976,11 @@ const guidePages = [
   ['文をひらく', '「書く」より「わが文」を開くべし。「新しく書く」は白紙より始む。下書きは「書きつづく」、掲げし文は「改む」より開くべし。'],
   ['文を探す', '題・文のことば・作者の名を記し、辞書の絵を押すべし。公開札を選べば、同じ札の文をたどれる。'],
   ['栞と共有', '文を読みつつ「栞」を押せば、この端末に印を残す。名を替へても印は残る。「共有」は文のありかを人に伝ふるものなり。'],
-  ['公開札', '「公開札」にて札を読点で区切り、八枚まで付けられる。文を掲ぐれば人に見ゆ。「文の類」は己のみ見るものなり。'],
-  ['文の類', '「わが文」より「文の類」を開き、「類を加ふ」にて名を付け、文を選びて留むべし。'],
+  ['公開札', '「公開札」にて札を読点で区切り、八枚まで付けられる。文を掲ぐれば人に見ゆ。「下書きの分類」は己のみ見るものなり。'],
+  ['下書きの分類', '「わが文」より「下書きの分類」を開き、「分類を作る」にて名を付け、文を選びて留むべし。'],
   ['筆に集中す', '用紙の縁の「筆に集中す」にて用紙のみを広げ、「元に戻る」にて戻る。広き画面にては「並べて見る」にて書きつつ見返すべし。'],
   ['古文の確かめ', '「投稿可」なら題と文を改めぬ限り確かめ直さず。見直すところあらば「初めへ」「次へ」にて印をたどるべし。掲げし文は「掲げ直す」まで改まらず。'],
   ['文をたどる', '縦の文は右より左へ続く。本文のみ左右へたどるべし。この手引きは「次の頁へ」にてめくる。'],
-  ['文の書きざま', '用紙の縁の「道具を開く」より出す。ことばを選びて道具を用ふべし。「道具を閉づ」よりしまふ。「見返す」にてさまを見る。'],
   ['今のことば', '今のことばは %%ことば%% と囲むべし。一囲み五十字まで。囲みを続けて置くべからず。'],
   ['歌を添ふ', '歌は //歌// と囲むべし。句ごとに行を改めば、段を付けて見ゆ。五つの句は、下の二つを一段上ぐ。'],
   ['文を書き留む', '書き改めてこの巻の別の画面へ移れば、この手もとに控へを留む。名に結びて留むるには「下書きを留む」を押し、「保存済」と出るを確かむべし。古文の確かめは一日五度まで。同じ文の確かめ直しは数へず。'],
@@ -2327,7 +2161,7 @@ loadPublicPosts();
 const siteHeader = document.querySelector('.site-header');
 function syncHeaderHeight() {
   document.documentElement.style.setProperty('--header-height', siteHeader.getBoundingClientRect().height + 'px');
-  placeFormatPanel();
+
 }
 syncHeaderHeight();
 new ResizeObserver(syncHeaderHeight).observe(siteHeader);
@@ -2360,13 +2194,13 @@ async function showCategories() {
     status.textContent = sessionRestored ? '先に入るべし。' : '名を確かめつつ…';
     return;
   }
-  status.textContent = '類を読みつつ…';
+  status.textContent = '分類を読みつつ…';
   let data;
   try {
     data = await cloudRequest('/api/categories');
   } catch (error) {
     if (current()) reload.hidden = false;
-    if (current()) status.textContent = error.message === 'login-required' ? '入り直すべし。' : '類を読み得ず。読み直すべし。';
+    if (current()) status.textContent = error.message === 'login-required' ? '入り直すべし。' : '分類を読み得ず。読み直すべし。';
     return;
   }
   if (!current()) return;
@@ -2376,7 +2210,7 @@ async function showCategories() {
     form.hidden = true;
     list.hidden = add.hidden = false;
     add.disabled = reload.disabled = false;
-    status.textContent = message || (data.categories.length ? '' : '類いまだなし。');
+    status.textContent = message || (data.categories.length ? '' : '分類いまだなし。');
     list.replaceChildren();
     for (const category of data.categories) {
       const row = document.createElement('div');
@@ -2406,7 +2240,7 @@ async function showCategories() {
     form.hidden = false;
     status.textContent = '';
     name.value = category.name;
-    choices.replaceChildren(data.drafts.length ? 'この類に入るる文' : '文いまだなし。');
+    choices.replaceChildren(data.drafts.length ? '分類する下書き' : '文いまだなし。');
     const selected = new Set(category.draftIds);
     for (const draft of data.drafts) {
       const label = document.createElement('label');
@@ -2454,8 +2288,8 @@ async function showCategories() {
         if (!panel.hidden) add.focus();
       } catch (error) {
         if (current()) status.textContent = ({
-          'duplicate-category': '同じ名の類あり。',
-          'revision-conflict': '類か文か、改まりたり。読み直すべし。',
+          'duplicate-category': '同じ名の分類あり。',
+          'revision-conflict': '分類か文か、改まりたり。読み直すべし。',
           'login-required': '入り直すべし。',
         })[error.message] || '留め得ず。再び試むべし。';
       } finally {

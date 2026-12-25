@@ -8,7 +8,7 @@ import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 
 test('Reactの目次は公開記事と札を描き、札の選択と解除を伝える', async t => {
-  const dom = new JSDOM('<main></main>');
+  const dom = new JSDOM('<main></main>',{url:'https://example.test/'});
   globalThis.window = dom.window;
   globalThis.document = dom.window.document;
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -29,12 +29,13 @@ test('Reactの目次は公開記事と札を描き、札の選択と解除を伝
   await act(() => root.render(createElement(component.default)));
   const selected = [];
   const detail = {
-    posts:[{id:'example',title:'春の記',author:'紫',date:'三月',reactions:['あはれ　一']}],
+    posts:[{id:'example',title:'春の記',author:'紫',date:'三月',reactions:[{image:'/reactions/aware.png',label:'あはれ',count:'一'}]}],
     tags:['日記'],active:'日記',select:tag=>selected.push(tag)
   };
   await act(() => {window.dispatchEvent(new window.CustomEvent('kobunlog:posts',{detail}));});
   assert.equal(document.querySelector('.article-link').getAttribute('href'),'#read-example');
   assert.equal(document.querySelector('h2').textContent,'春の記');
+  assert.equal(document.querySelector('.article-title .reaction-counts').textContent,'一');
   document.querySelector('[aria-pressed=true]').click();
   document.querySelector('#shelf-tags button').click();
   assert.deepEqual(selected,['日記','']);

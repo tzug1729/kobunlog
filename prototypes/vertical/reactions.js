@@ -3,6 +3,8 @@ const catalog = [
   { id: 'aware', label: 'あはれ', image: '/reactions/aware.png' },
   { id: 'medetashi', label: 'めでたし', image: '/reactions/medetashi.png' },
   { id: 'utsukushi', label: 'うつくし', image: '/reactions/utsukushi.png' },
+  { id: 'emotion0', label: '驚き', image: '/reactions/emotion0.png' },
+  { id: 'emotion1', label: '喜び', image: '/reactions/emotion1.png' },
 ];
 export const REACTIONS = Object.freeze(catalog);
 

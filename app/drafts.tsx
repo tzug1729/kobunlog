@@ -15,7 +15,7 @@ export default function Drafts() {
           </div>
           <div className="drafts-controls">
             <a className="vertical" href="#categories">
-              文の類
+              下書きの分類
             </a>
             <p id="cloud-state" className="sr-only">
               下書き

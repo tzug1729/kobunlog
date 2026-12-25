@@ -78,45 +78,26 @@ export default function Editor() {
           </div>
         </aside>
         <div className="writing-surface">
-          <div className="sheet-modes">
-            <button id="focus-mode" type="button" aria-pressed="false">
-              筆に集中す
-            </button>
-            <button id="parallel-mode" type="button" aria-pressed="false">
-              並べて見る
-            </button>
-          </div>
           <div className="format-band" id="format-band">
             <div className="format-dock">
-              <button
-                id="format-toggle"
-                type="button"
-                aria-expanded="false"
-                aria-controls="format-tools"
-              >
-                道具を開く
-              </button>
-              <div
-                id="format-tools"
-                className="paper"
-                role="group"
-                aria-label="文を書く道具"
-                hidden
-              >
+              <div id="format-tools" className="paper" role="group" aria-label="文を書く道具">
+                <div className="sheet-modes">
+                  <button id="focus-mode" type="button" aria-pressed="false">
+                    筆に集中す
+                  </button>
+                  <button id="parallel-mode" type="button" aria-pressed="false">
+                    並べて見る
+                  </button>
+                </div>
                 <div id="format-note" role="status"></div>
                 <fieldset id="format-toolbar" aria-label="本文の道具">
-                  <button type="button" data-format="poem" aria-describedby="poem-tip">
+                  <button type="button" data-format="poem">
                     歌を添ふ
                   </button>
-                  <button type="button" data-format="modern" aria-describedby="modern-tip">
+                  <button type="button" data-format="modern">
                     今の語を囲む
                   </button>
-                  <button type="button" aria-controls="format-inline" aria-expanded="false">
-                    飾り
-                  </button>
-                  <button type="button" aria-controls="format-lines" aria-expanded="false">
-                    段落
-                  </button>
+
                   <button type="button" id="undo">
                     前に戻す
                   </button>
@@ -145,12 +126,6 @@ export default function Editor() {
                       箇条に記す
                     </button>
                   </div>
-                  <small id="poem-tip">一句ごとに改行す</small>
-                  <small id="modern-tip">
-                    %%スマホ%%
-                    <br />
-                    五十字まで
-                  </small>
                 </fieldset>
               </div>
             </div>

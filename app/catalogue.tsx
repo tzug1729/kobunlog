@@ -1,7 +1,14 @@
 'use client';
+import Image from 'next/image';
 import { useEffect, useState } from 'react';
 
-type Entry = { id: string; title: string; author: string; date: string; reactions: string[] };
+type Entry = {
+  id: string;
+  title: string;
+  author: string;
+  date: string;
+  reactions: { image: string; label: string; count: string }[];
+};
 type CatalogueState = {
   posts: Entry[];
   tags: string[];
@@ -50,18 +57,27 @@ export default function Catalogue() {
               <a className="article-link" href={'#read-' + post.id}>
                 <div className="article-title">
                   <h2 className="vertical">{post.title}</h2>
+                  {post.reactions.length > 0 && (
+                    <div className="reaction-counts">
+                      {post.reactions.map((item) => (
+                        <span key={item.image}>
+                          <Image
+                            unoptimized
+                            width={28}
+                            height={28}
+                            src={item.image}
+                            alt={item.label}
+                          />
+                          {item.count}
+                        </span>
+                      ))}
+                    </div>
+                  )}
                   <p className="author vertical">{post.author}</p>
                   <p className="article-dates vertical">{post.date}</p>
                 </div>
                 <div className="read-tail">
                   <span className="vertical read-more">続きを読む</span>
-                  <div className="reaction-counts">
-                    {post.reactions.map((item) => (
-                      <span key={item} className="vertical">
-                        {item}
-                      </span>
-                    ))}
-                  </div>
                 </div>
               </a>
             </article>

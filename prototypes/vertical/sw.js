@@ -1,7 +1,8 @@
 // Only the public shell is available offline. Never intercept API requests,
 // account recovery URLs, submissions, external fonts or private responses.
-const cacheName = 'kobunlog-shell-v4';
+const cacheName = 'kobunlog-shell-v5';
 const shell = [
+  '/reactions/emotion0.png', '/reactions/emotion1.png',
   '/art/frame0.webp','/art/frame1.webp','/art/frame2.webp','/art/paper.webp',
   '/art/dictionary.webp', '/art/scroll.webp', '/art/plum.webp', '/art/hills.webp',
   '/', '/app.js', '/style.css', '/content.js', '/reactions.js',

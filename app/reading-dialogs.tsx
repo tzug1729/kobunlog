@@ -2,26 +2,6 @@ export default function ReadingDialogs() {
   return (
     <>
       {' '}
-      <dialog id="reaction-window" className="paper" aria-labelledby="reaction-heading">
-        <header className="dialog-header">
-          <h2 id="reaction-heading" className="vertical">
-            心を添ふ
-          </h2>
-          <button id="reaction-close" type="button">
-            閉づ
-          </button>
-          <button id="reaction-refresh" type="button">
-            読み直す
-          </button>
-        </header>
-        <div
-          id="reaction-choices"
-          role="group"
-          aria-label="心を選ぶ。再び押して取り消す"
-          className="reaction-choices"
-        ></div>
-        <p id="reaction-dialog-status" className="vertical" role="status"></p>
-      </dialog>
       <dialog id="guide-window" className="paper" aria-labelledby="guide-heading">
         <header className="dialog-header">
           <h2 id="guide-heading" className="vertical">
