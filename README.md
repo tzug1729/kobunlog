@@ -26,7 +26,7 @@ npm run evaluate
 
 ### Next.js版
 
-`npm run dev:next` で開発、`npm run build:next` と `npm run start:next` で本番ビルドをローカル確認します。起動先は http://127.0.0.1:3000 です。既存版と同じ環境変数を使います。秘密値はサーバーだけで参照します。両版を同時に開くときは別ポートを指定してください。静的ファイルは起動・ビルド時に許可リストから public/ にコピーするため、共有JSや画像の変更後は再起動してください。Next.js版のオフライン対応は保留です。既存のVercel公開設定は変更していません。
+`npm run dev:next` で開発、`npm run build:next` と `npm run start:next` で本番ビルドをローカル確認します。起動先は http://127.0.0.1:3000 です。既存版と同じ環境変数を使います。秘密値はサーバーだけで参照します。両版を同時に開くときは別ポートを指定してください。静的ファイルは起動・ビルド時に許可リストから public/ にコピーするため、共有JSや画像の変更後は再起動してください。Next.js版のオフライン対応は保留です。Vercelは `npm run build:next` を使い、Next.js版を公開します。
 
 Next.js部分は `npm run lint`、`npm run typecheck`、`npm run format` で検査・整形します。共通処理と模擬画面は `npm test` で検査します。
 

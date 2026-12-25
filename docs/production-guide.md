@@ -4,17 +4,17 @@
 
 ## 1. 今の構成
 
-依存なしのNode.js ES Modules、HTML、CSSを使う。Next.js/TypeScriptへは未移行。npmを使い、外部依存のインストールは不要。Vercelは静的なアプリ本体、PWAの公開ファイルと許可されたPNGを配信し、`api/index.mjs` が認証・保存・判定・公開・反応を処理する。
+Next.js App Router、React、TypeScriptと既存のES Modulesを使う。APIは `app/api/[route]/route.ts`、管理画面の書き換えは `next.config.ts` が担当する。
 
 | Vercel設定 | 値 |
 | --- | --- |
-| Framework Preset | Other |
+| Framework Preset | Next.js |
 | Root Directory | リポジトリのルート |
-| Build Command | npm run build |
-| Output Directory | dist |
+| Build Command | npm run build:next |
+| Output Directory | .next |
 | Node.js | 26.x |
 
-`vercel.json` と `package.json` に設定済み。Functionsの入口とrewritesを削除しない。`dist`だけをGitHub Pagesへ置く方法では、認証・保存・判定・反応は動かない。公開形式は [VercelのNode.js関数](https://vercel.com/docs/functions/runtimes/node-js) に沿う。
+既存プロジェクトの Other、dist、旧ビルドコマンドの上書きを解除する。試験用ブランチのPreviewでログイン、保存、投稿、再読み込みを確認してからmainに統合する。Previewには開発用の環境変数を使う。
 
 ## 2. 本番用Supabase
 
@@ -33,6 +33,7 @@
 11. supabase/migrations/20261120_delete_confirmation.sql
 12. supabase/migrations/20261225_author_posts.sql
 13. supabase/migrations/20261225_private_categories.sql
+14. supabase/migrations/20261226_public_tags.sql
 
 最後のSQLで書き始めた日の記録、反応の一括集計、歌だけの記事の明示的な判定免除を追加する。既存記事・下書きは削除しない。過去の下書きで開始日が不明なものは「記録なし」と表示する。
 

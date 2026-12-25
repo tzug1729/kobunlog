@@ -4,16 +4,16 @@
 
 ## 構成と検査
 
-Node.js 26.x・npm、Framework PresetはOther、Build Commandはnpm run build、Output Directoryはdist。Next.js/TypeScriptへは未移行。
+Node.js 26.x・npm、Framework PresetはNext.js、Build Commandはnpm run build:next、Output Directoryは.next。
 
 ```sh
 npm test
 npm run check
-npm run build
+npm run build:next
 npm run verify-public
 ```
 
-`.env.local`を共有せず、Vercelの環境変数へ登録する。必要な5種類とSQL十一本の順序は [本番手引き](production-guide.md) の2節・4節に記載した。確認環境には開発用Supabaseの値を使う。既存環境では未適用のSQLだけを実行する。
+`.env.local`を共有せず、Vercelの環境変数へ登録する。必要な5種類とSQLの適用の順序は [本番手引き](production-guide.md) の2節・4節に記載した。確認環境には開発用Supabaseの値を使う。既存環境では未適用のSQLだけを実行する。
 
 ## 初回デプロイについての訂正
 

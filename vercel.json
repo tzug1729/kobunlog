@@ -1,22 +1,8 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "framework": null,
-  "buildCommand": "npm run build",
-  "outputDirectory": "dist",
-  "functions": {
-    "api/index.mjs": {
-      "maxDuration": 60
-    }
-  },
-  "rewrites": [
-    { "source": "/admin/categories", "destination": "/index.html" },
-    { "source": "/admin/posts", "destination": "/index.html" },
-    { "source": "/admin/posts/:id", "destination": "/index.html" },
-    {
-      "source": "/api/:route",
-      "destination": "/api?route=:route"
-    }
-  ],
+  "framework": "nextjs",
+  "buildCommand": "npm run build:next",
+  "outputDirectory": ".next",
   "headers": [
     {
       "source": "/api/:path*",
