@@ -143,14 +143,8 @@
         </div>
         <button id="tag-open" type="button" aria-controls="tag-form" aria-expanded="false">公開札</button>
 
-        <details id="document-info">
-          <summary class="vertical">文のこと</summary>
-          <div class="document-actions paper">
-            <p id="draft-details" class="draft-details vertical"></p>
-            <a id="public-version" class="vertical" hidden>掲げし文を読む</a>
-            <button id="edit-delete" type="button">文を消す</button>
-          </div>
-        </details>
+        <div id="document-info"><a id="public-version" class="vertical" hidden>掲げし文を読む</a>
+            <button id="edit-delete" type="button">文を消す</button></div>
         <p id="save-status" class="page-status" role="status" aria-live="polite"></p>
         <div id="check-status" hidden>
           <span id="check-message" role="status" aria-atomic="true"></span>
@@ -162,6 +156,7 @@
           <div class="format-dock">
             <div id="format-tools" class="paper" role="group" aria-label="文を書く道具">
               <div id="post-actions" class="action-group" role="group" aria-label="文を留むるわざ">
+                <a id="write-back" class="vertical" href="#write">わが文へ</a>
                 <button id="publish" class="primary" type="button">文を掲ぐ</button>
                 <button id="save" type="button">下書きを留む</button>
               </div>
@@ -174,8 +169,7 @@
                 <fieldset id="format-toolbar" aria-label="本文の道具">
                   <button type="button" data-format="poem">歌を添ふ</button>
                   <button type="button" data-format="modern">今の語を囲む</button>
-                  <button type="button" id="undo">前に戻す</button>
-                  <button type="button" id="redo">また進む</button>
+
                   <div id="format-inline" role="group" aria-label="選びし文字">
                     <button type="button" data-format="strong">太くす</button>
                     <button type="button" data-format="emphasis">かたぶく</button>
@@ -187,15 +181,17 @@
                     <button type="button" data-format="list">箇条に記す</button>
                   </div>
                 </fieldset>
+                  <div id="history-tools"><button type="button" id="undo">もとに返す</button>
+                  <button type="button" id="redo">やり直す</button></div>
               </div>
             </div>
           </div>
         </div>
         <form id="tag-form" hidden>
-          <textarea id="tag-input" aria-label="札名" aria-describedby="tag-error" rows="1"></textarea>
-          <button id="tag-add" type="submit" class="primary">札を追加</button>
+          <textarea id="tag-input" aria-label="札の名" aria-describedby="tag-error" rows="1"></textarea>
+          <button id="tag-add" type="submit" class="primary">札を添ふ</button>
           <div id="tag-items" role="group" aria-label="公開札"></div>
-          <button type="button" id="tag-close">閉じる</button>
+          <button type="button" id="tag-close">閉づ</button>
           <p id="tag-error" role="alert" hidden></p>
         </form>
         <p id="body-help" class="sr-only">文は右より左へ続く。今のことばは %%ことば%% と囲むべし。一囲みは五十字まで。</p>
@@ -231,7 +227,7 @@
     <section class="paper" id="categories-view" aria-labelledby="cat-heading" hidden>
       <h1 id="cat-heading">下書きの分類</h1>
 
-      <button type="button" id="cat-add" class="primary">分類を作る</button>
+      <button type="button" id="cat-add" class="primary">分類を設く</button>
       <button type="button" id="cat-reload" hidden>読み直す</button>
       <p id="cat-status" role="status"></p>
       <form id="cat-form" hidden novalidate>
@@ -239,7 +235,7 @@
         <input id="cat-name" required autocomplete="off" placeholder="日記、随筆、歌など">
         <button type="submit" class="primary">留む</button>
         <button type="button" id="cat-close">やむ</button>
-        <div id="cat-drafts" role="group" aria-label="分類する下書き"></div>
+        <div id="cat-drafts" role="group" aria-label="分かつべき下書き"></div>
       </form>
       <div id="cat-list"></div>
     </section>
@@ -311,7 +307,8 @@
           <div class="auth-actions"><button id="auth-submit" class="primary" type="submit">入る</button><button
               id="auth-back" type="button" hidden>入り口へ</button></div>
           <div class="auth-modes" role="group" aria-label="入り方"><button id="auth-mode-login" type="button"
-              hidden>入り口へ</button><button id="auth-mode-signup" type="button">初めて名を記す</button></div>
+              hidden>入り口へ</button><button id="auth-forgot" type="button">合ひことばを忘れしとき</button>
+              <button id="auth-mode-signup" type="button">初めて名を記す</button></div>
         </div>
       </form>
     </div>
@@ -347,7 +344,7 @@
       <div data-field="password" class="credential-column" hidden>
         <div class="credential-heading"><label id="account-password-label" for="account-password">合ひことば</label><button
             id="account-password-action" type="button">便りを送る</button></div>
-        <p id="account-instructions" class="vertical">確かめの便りを送り、同じブラウザで道しるべを開きて、新たな合ひことばを定む。</p>
+        <p id="account-instructions" class="vertical">確かめの便りを送り、同じ窓にて道しるべを開き、新たなる合ひことばを定む。</p>
         <div class="credential-input" hidden><input id="account-password" class="latin-vertical" type="password"
             autocomplete="new-password" maxlength="256" readonly disabled tabindex="-1" placeholder="••••••••"></div>
         <div class="credential-foot"><button id="account-password-toggle" type="button" hidden>見る</button></div>
@@ -371,10 +368,10 @@
       <button id="guide-next" type="button">次の頁へ</button>
     </div>
   </dialog>
-  <dialog id="share-window" class="index-window paper" aria-label="共有"><label>文のリンク<input id="share-link"
-        readonly></label><button data-dismiss>閉じる</button></dialog>
+  <dialog id="share-window" class="index-window paper" aria-label="共有"><label>文の道しるべ<input id="share-link"
+        readonly></label><button data-dismiss>閉づ</button></dialog>
   <div id="scroll-notice" hidden><span id="notice-text" role="status" aria-atomic="true"></span><button
-      id="notice-close" aria-label="知らせを閉じる">×</button></div>
+      id="notice-close" aria-label="知らせを閉づ">×</button></div>
   <footer><span>古文録</span><span>作り手・つぐ</span><span>この巻は、つぐのものなり。</span></footer>
 </body>
 

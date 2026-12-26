@@ -40,7 +40,7 @@ const saveFeedback = createSaveFeedback(({ label, state, message }) => {
   $('save').classList.toggle('unsaved', quiet);
   $('save').setAttribute('aria-label', $('save').textContent + (quiet ? '、未保存' : ''));
   $('save-status').textContent = state === 'error' || (!state && !quiet) ? message : '';
-  if (!publicationBusy && !assessmentBusy && state === 'saved') notifyReader(message.includes('手もと') ? '端末に控えたり' : '保存済');
+  if (!publicationBusy && !assessmentBusy && state === 'saved') notifyReader(message.includes('手もと') ? '手もとに控へたり' : '留めたり');
 });
 function status(message = '', state = '') { saveFeedback(message, state); }
 
@@ -88,16 +88,34 @@ function listingTitle(heading, text) {
 let noticeTimer;
 const reactNotice = $('scroll-notice').hasAttribute('data-react-notice');
 function notifyReader(message) {
+  const dialog = document.querySelector('dialog[open]');
   if (reactNotice) {
     window.dispatchEvent(new CustomEvent('kobunlog:notice', { detail: message }));
     return;
   }
+  (dialog || document.body).append($('scroll-notice'));
   clearTimeout(noticeTimer);
   $('notice-text').textContent = message;
   $('scroll-notice').hidden = false;
-  noticeTimer = setTimeout(() => { $('scroll-notice').hidden = true; }, 3600);
+  noticeTimer = setTimeout(() => { $('scroll-notice').hidden = true; }, Math.max(3600, message.length * 200));
 }
 if (!reactNotice) $('notice-close').onclick = () => { $('scroll-notice').hidden = true; };
+// Keep state for the existing forms, but present their messages in one scroll.
+const noticeObserver = new MutationObserver(records => {
+  const messages = new Set();
+  for (const {target} of records) {
+    if (target.closest('[hidden]') || !target.textContent.trim()) continue;
+    const modal = document.querySelector('dialog[open]');
+    if (modal && !modal.contains(target)) continue;
+    messages.add(target.textContent.trim());
+  }
+  if (messages.size) notifyReader([...messages].join('　'));
+});
+for (const node of document.querySelectorAll('[role="status"],[role="alert"],#cloud-state,#empty-posts,#empty-preview,#empty-drafts')) {
+  if (['notice-text','guide-position'].includes(node.id)) continue;
+  node.classList.add('notice-source');
+  noticeObserver.observe(node, {childList:true, attributes:true, attributeFilter:['hidden']});
+}
 for (const button of document.querySelectorAll('[data-dismiss]')) {
   button.onclick = () => button.closest('dialog').close();
 }
@@ -123,7 +141,7 @@ $('bookmark').onclick = () => {
     updateBookmark(displayedPostId);
     notifyReader(remove ? '栞を外したり' : 'この端末に栞を挟みたり');
     if (filters.saved) loadPublicPosts();
-  } catch { notifyReader('栞を保存できず'); }
+  } catch { notifyReader('栞を留め得ず。'); }
 };
 $('share').onclick = async () => {
   if (!displayedPostId) return;
@@ -132,7 +150,7 @@ $('share').onclick = async () => {
     try { await navigator.share({ title: $('read-heading').textContent, url }); return; }
     catch (error) { if (error.name === 'AbortError') return; }
   }
-  try { await navigator.clipboard.writeText(url); notifyReader('リンクを写したり'); }
+  try { await navigator.clipboard.writeText(url); notifyReader('道しるべを写したり。'); }
   catch {
     $('share-link').value = url;
     $('share-window').showModal();
@@ -227,9 +245,9 @@ function changeTags(tags) {
 function addTag() {
   const input = $('tag-input');
   const tag = input.value.trim().replace(/^[＃#]/, '');
-  const error = !validTags([tag]) ? '空白や読点を含めず、二十字以内で入力してください。'
-    : draftTags.includes(tag) ? 'すでに追加した札です。'
-      : draftTags.length >= 8 ? '札は八枚までです。' : '';
+  const error = !validTags([tag]) ? '字の間をあけず、読点を交へず、二十字を限りとして記すべし。'
+    : draftTags.includes(tag) ? 'この札はすでに添へたり。'
+      : draftTags.length >= 8 ? '札は八枚を限りとす。' : '';
   if (error) {
     $('tag-error').textContent = error;
     $('tag-error').hidden = false;
@@ -384,7 +402,7 @@ async function loadPublicPosts(append = false) {
     if (!active && !authorAnchor) shelfChoices = [...new Set(publicPosts.flatMap(post => post.tags || []))];
     renderPosts();
     $('articles').scrollLeft = oldLeft;
-    $('empty-posts').textContent = filters.saved ? '読める栞なし' : active ? '該当なし' : '掲げし文、いまだなし。';
+    $('empty-posts').textContent = filters.saved ? '栞を挟みし文なし。' : active ? '求むる文なし。' : '掲げし文、いまだなし。';
     $('empty-posts').hidden = publicPosts.length > 0 || nextOffset !== null;
     if (offset && !result.posts.length && nextOffset === null) notifyReader('ここまで');
     pageStatus('posts-status', reopening ? '読み直したり。' : '');
@@ -689,7 +707,7 @@ $('copy-deleted').addEventListener('click', async () => {
     if (!recoveringDraft) return;
     body.focus({ preventScroll: true });
     body.select();
-    $('deleted-editor-status').textContent = '自ら写すべし。題と本文はそれぞれ選び取ることができる。';
+    $('deleted-editor-status').textContent = '自ら写すべし。題と本文とをおのおの選び取るべし。';
   }
 });
 $('close-deleted').addEventListener('click', () => {
@@ -837,7 +855,6 @@ function draftDetails(draft) {
 function renderDraftDetails() {
   const draft = draftStore.drafts.find(item => item.id === activeDraftId);
   const published = draft?.publishedPostId;
-  $('draft-details').textContent = draft ? (published ? '掲げし文　掲げ直すまでは前の文のままなり' : '下書き') + '\n' + draftDetails(draft) : '';
   $('public-version').hidden = !published;
   if (published) $('public-version').href = '#read-' + published;
   $('publish').textContent = published ? '掲げ直す' : '文を掲ぐ';
@@ -851,9 +868,7 @@ $('edit-delete').addEventListener('click', () => {
   const draft = draftStore.drafts.find(item => item.id === activeDraftId);
   if (draft) openDeleteDialog(draft, $('edit-delete'));
 });
-document.addEventListener('click', event => {
-  if (!$('document-info').contains(event.target)) $('document-info').open = false;
-});
+
 
 function loadDraft(draft) {
   setParallel(false);
@@ -1001,7 +1016,7 @@ function saveDraft() {
   if (composing) { savePending ||= 'device'; return false; }
   if (!activeDraftId) return false;
   try {
-    status('下書きを留め中。', 'saving');
+    status('下書きを留めつつあり。', 'saving');
     persistDraft({ ...localSnapshot(), localBackup: true });
     hasUnsavedChanges = false;
     status('この手もとに下書きの控へを留めたり。', 'saved');
@@ -1148,8 +1163,7 @@ function openPreview() {
   for (const issue of issues) {
     const row = document.createElement('div');
     row.className = 'issue';
-    const message = document.createElement('p');
-    message.textContent = issue.message;
+    if (issue === issues[0]) notifyReader(issue.message);
     const button = document.createElement('button');
     button.type = 'button';
     button.textContent = 'このところを直す';
@@ -1157,7 +1171,9 @@ function openPreview() {
       selection = { field: body, start: issue.start, end: issue.end, direction: 'forward', left: body.scrollLeft, top: body.scrollTop };
       closePreview(true, true);
     });
-    row.append(message, button);
+    button.setAttribute('aria-label', issue.message + ' このところを直す');
+    button.addEventListener('click', () => notifyReader(issue.message));
+    row.append(button);
     $('issues').append(row);
   }
   $('editor-fields').hidden = true;
@@ -1199,7 +1215,7 @@ const cloudErrors = {
   'invalid-email': '宛てには半角の英字・数字と @ . + などのしるしを記すべし。',
   'same-email': '今と同じ宛てなり。',
   'code-required': '便りの確かめは期限切れ、または使ひ済みなり。改めて便りを送るべし。',
-  'invalid-link': 'この便りを確かめ得ず。送信した同じ窓にて開くか、便りを送り直すべし。',
+  'invalid-link': 'この便りを確かめ得ず。便りを求めし窓にて開くか、便りを送り直すべし。',
   'invalid-code': '数が違ふか、期限過ぎたり。便りを確かむべし。',
   'code-send-failed': '確かめの便りを送り得ず。時を置きて試むべし。',
   'password-change-failed': '合ひことばを改め得ず。便りを送り直し、改めて確かむべし。',
@@ -1209,7 +1225,7 @@ const cloudErrors = {
   'auth-failed': '入り得ず。宛てと合ひことば、便りの確かめを見返すべし。',
   'invalid-credentials': '宛てと八字以上の合ひことばを記すべし。',
   'auth-limit': '入り口、今は混み合へり。しばし待つべし。',
-  'revision-conflict': '別の留めし文あり。上書きできず。今の文はこの手もとに残れり。',
+  'revision-conflict': '別の留めし文あり。書き改め得ず。今の文はこの手もとに残れり。',
   'storage-unavailable': '名に結びて留め得ず。この手もとの控へは残れり。',
   'connection-error': '控への置きどころにつながらず。この手もとの控へは残れり。',
 };
@@ -1326,10 +1342,14 @@ function updatePasswordChecks() {
 function setAuthMode(mode) {
   if (authBusy) return;
   authMode = mode;
+  const forgot = mode === 'forgot';
+  $('auth-forgot').hidden = mode !== 'login';
+  $('auth-password').closest('.credential-column').hidden = forgot;
+  if (forgot) $('auth-password').value = '';
   confirmationSent = false;
   $('auth-window').querySelector('.auth-modes').hidden = false;
   $('auth-mode-login').hidden = mode === 'login';
-  $('auth-mode-signup').hidden = mode === 'signup';
+  $('auth-mode-signup').hidden = mode !== 'login';
   $('password-rules').hidden = mode !== 'signup';
   $('auth-name-column').hidden = mode !== 'signup';
   $('username-help').hidden = mode !== 'signup';
@@ -1338,12 +1358,13 @@ function setAuthMode(mode) {
   $('auth-help').hidden = false;
   $('auth-submit').hidden = false;
   $('auth-back').hidden = true;
-  $('auth-heading').textContent = mode === 'signup' ? '名を記す' : '入り口';
+  $('auth-heading').textContent = forgot ? '合ひことばを改む' : mode === 'signup' ? '名を記す' : '入り口';
   $('auth-password').autocomplete = mode === 'signup' ? 'new-password' : 'current-password';
-  $('auth-submit').textContent = mode === 'signup' ? '名を記す' : '入る';
+  $('auth-submit').textContent = forgot ? '便りを送る' : mode === 'signup' ? '名を記す' : '入る';
   authStatus('');
   updatePasswordChecks();
 }
+$('auth-forgot').onclick = () => { setAuthMode('forgot'); $('auth-email').focus(); };
 $('auth-mode-login').addEventListener('click', () => setAuthMode('login'));
 $('auth-mode-signup').addEventListener('click', () => setAuthMode('signup'));
 $('auth-password').addEventListener('input', updatePasswordChecks);
@@ -1388,6 +1409,20 @@ async function authenticate() {
   if (authBusy || confirmationSent) return;
   const email = emailInput($('auth-email').value);
   if (!email) { authStatus('宛てには半角の英字・数字と @ . + などのしるしを記すべし。', 'error'); $('auth-email').focus(); return; }
+  if (authMode === 'forgot') {
+    authBusy = true;
+    const controls = [...$('auth-form').querySelectorAll('button:not(:disabled),input:not(:disabled)')];
+    controls.forEach(control => { control.disabled = true; });
+    try {
+      await cloudRequest('/api/account',{method:'POST',body:JSON.stringify({ action:'password-forgot', email })});
+      authStatus('すでに名を記したる人には、便りの届くべし。十分のうちに、この窓にて便りの道しるべを開き給へ。','saved');
+    } catch (error) { authStatus(cloudMessage(error),'error'); }
+    finally {
+      authBusy = false;
+      controls.forEach(control => { control.disabled = false; });
+    }
+    return;
+  }
   if (!/^[A-Za-z0-9]{8,256}$/.test($('auth-password').value)) { authStatus('合ひことばは半角の英字・数字のみ。八つより二百五十六までとす。', 'error'); $('auth-password').focus(); return; }
   const profile = authMode === 'signup' ? displayNameInput($('auth-name').value) : null;
   if (authMode === 'signup' && !profile) {
@@ -1401,10 +1436,10 @@ async function authenticate() {
   }
   authBusy = true;
   const action = authMode;
-  for (const id of ['auth-submit', 'auth-mode-login', 'auth-mode-signup', 'auth-close', 'auth-refresh', 'auth-email', 'auth-password', 'auth-name', 'auth-back', 'password-toggle']) $(id).disabled = true;
+  for (const id of ['auth-submit', 'auth-forgot', 'auth-mode-login', 'auth-mode-signup', 'auth-close', 'auth-refresh', 'auth-email', 'auth-password', 'auth-name', 'auth-back', 'password-toggle']) $(id).disabled = true;
   $('auth-form').setAttribute('aria-busy', 'true');
   $('auth-submit').textContent = action === 'signup' ? '便りを送りつつ…' : '入り口にて確かめつつ…';
-  authStatus(action === 'signup' ? '名と宛てを確かめ、確かめの便りを送る。' : '宛てと合ひことばを確かめ中。');
+  authStatus(action === 'signup' ? '名と宛てを確かめ、確かめの便りを送る。' : '宛てと合ひことばを確かめつつあり。');
   try {
     if (action === 'signup') {
       const capability = await cloudRequest('/api/auth');
@@ -1436,7 +1471,7 @@ async function authenticate() {
     authStatus(cloudMessage(error), 'error');
   } finally {
     authBusy = false;
-    for (const id of ['auth-submit', 'auth-mode-login', 'auth-mode-signup', 'auth-close', 'auth-refresh', 'auth-email', 'auth-password', 'auth-name', 'auth-back', 'password-toggle']) $(id).disabled = false;
+    for (const id of ['auth-submit', 'auth-forgot', 'auth-mode-login', 'auth-mode-signup', 'auth-close', 'auth-refresh', 'auth-email', 'auth-password', 'auth-name', 'auth-back', 'password-toggle']) $(id).disabled = false;
     $('auth-name').disabled = authMode !== 'signup';
     $('auth-form').setAttribute('aria-busy', 'false');
     $('auth-submit').textContent = authMode === 'signup' ? '名を記す' : '入る';
@@ -1640,7 +1675,7 @@ $('account-email-save').addEventListener('click', async () => {
 $('account-password-action').addEventListener('click', async () => {
   if (passwordPhase !== 'new') {
     const result = await accountAction('password-link');
-    if (result) { passwordStage('waiting'); accountStatus('確かめの便りを送りたり。同じブラウザにて便りの道しるべを開くべし。', 'saved'); }
+    if (result) { passwordStage('waiting'); accountStatus('確かめの便りを送りたり。同じ窓にて便りの道しるべを開くべし。', 'saved'); }
     return;
   }
   const password = $('account-password').value;
@@ -1653,9 +1688,18 @@ async function completePasswordLink() {
   if (url.searchParams.get('recovery') !== '1') return;
   const code = url.searchParams.get('code');
   // Remove one-time codes before any subsequent navigation or message.
-  window.history.replaceState(null, '', url.pathname + '#write');
-  route(false);
-  if (!currentUser) { openAuth('先に入り直し、確かめの便りを送り直すべし。'); return; }
+  window.history.replaceState(null, '', url.pathname + '#list');
+  try {
+    if (!code) throw new Error('invalid-link');
+    await cloudRequest('/api/account',{method:'POST',body:JSON.stringify({action:'password-verify',code})});
+    await restoreSession();
+    if (!currentUser) throw new Error('invalid-link');
+  } catch (error) {
+    route(false);
+    if (currentUser) notifyReader(cloudMessage(error));
+    else openAuth(cloudMessage(error));
+    return;
+  }
   accountReturn = '#write';
   window.history.replaceState(null, '', '/#account');
   await openAccount();
@@ -1663,9 +1707,9 @@ async function completePasswordLink() {
   if (accountPage.hidden) return;
   $('account-refresh').hidden = true;
   showAccountField('password');
-  if (!code) { accountStatus(cloudErrors['invalid-link'], 'error'); return; }
-  const result = await accountAction('password-verify', { code });
-  if (result) { passwordStage('new'); accountStatus('便りを確かめたり。五分のうちに新たな合ひことばを記すべし。', 'saved'); $('account-password').focus(); }
+  passwordStage('new');
+  accountStatus('便りを確かめたり。五分のうちに新たなる合ひことばを記すべし。', 'saved');
+  $('account-password').focus();
 }
 $('account-password-toggle').addEventListener('click', () => { const show = $('account-password').type === 'password'; $('account-password').type = show ? 'text' : 'password'; $('account-password-toggle').textContent = show ? '隠す' : '見る'; });
 
@@ -1714,7 +1758,7 @@ async function saveCloudDraft() {
     else status('手もとに書き留め得ず。文はここに残れり。', 'error');
     return null;
   }
-  status('下書きを留め中。', 'saving');
+  status('下書きを留めつつあり。', 'saving');
   const task = (async () => {
     try {
       const result = await cloudRequest('/api/drafts', {
@@ -1778,7 +1822,7 @@ async function restoreAssessment(draft) {
       draft.title !== title.value || draft.body !== body.value) return;
     rememberAssessment(draft, result);
     if (!approvedArticle) showReview(assessmentHighlights(result.passages), false);
-    else checkStatus(result.exemption ? '歌のみ・投稿可' : '投稿可', 'saved');
+    else checkStatus(result.exemption ? '歌のみなり。掲ぐるに障りなし。' : '掲ぐるに障りなし。', 'saved');
   } catch {
     // A lookup cannot start a paid assessment or block local editing.
   }
@@ -1786,11 +1830,11 @@ async function restoreAssessment(draft) {
 const assessmentErrors = {
   'not-configured': '古きことばを確かむる鍵が未備へなり。',
   'empty-input': '先に本文を書くべし。',
-  'input-too-long': '題は百六十字、本文は五千字まで。',
+  'input-too-long': '題は百六十字、本文は二万字を限りとす。',
   'too-many-passages': '区切り多し。文を分けて確かむべし。',
   'invalid-syntax': '囲みの書きざまを見返すべし。',
   'no-target': '確かむべき古きことばなし。',
-  'provider-auth': '古きことばの確かめに接続できず。鍵を確かむべし。',
+  'provider-auth': '古きことばを確かむる所に通はず。鍵を確かむべし。',
   quota: '古きことばの確かめ、使へる数を超えたり。',
   busy: 'しばし待ちて、改めて確かむべし。',
   'daily-limit': '今日の確かめは五度まで。日を改めて試むべし。',
@@ -1801,7 +1845,7 @@ const assessmentErrors = {
 function checkStatus(message, state = '') {
   $('check-status').hidden = !message || state === 'saved' || message === '未確認';
   $('check-actions').replaceChildren();
-  if ($('check-message').textContent !== message) $('check-message').textContent = message;
+  $('check-message').textContent = message;
   $('check-status').dataset.state = state;
   if (state === 'error' || state === 'warning') setFocusMode(false);
   $('check-status').scrollLeft = 0;
@@ -1813,7 +1857,7 @@ function showReview(issues, publish, syntax = '') {
   syncHighlights();
   const count = highlightIssues.length;
   const prefix = (publish ? '文を掲げず。' : '') + syntax;
-  const summary = syntax ? '囲みを見直す' : count ? '要確認　' + formatCount(count) + 'か所' : '文全体を見直すべし。';
+  const summary = syntax ? '囲みを見直す' : count ? '見直すべきところ、' + formatCount(count) + 'か所あり。' : '文全体を見直すべし。';
   checkStatus((publish ? '文を掲げず。' : '') + summary, 'warning');
   if (!count) return;
   let current = -1;
@@ -1938,14 +1982,14 @@ async function checkArticle(publish = false) {
   assessmentController = controller;
   highlightIssues = [];
   syncHighlights();
-  checkStatus(publish ? '投稿中' : '確認中');
+  checkStatus(publish ? '文を掲げつつあり。' : '確かめつつあり。');
   setCheckBusy(true);
   let saved;
   try {
     saved = canSkipSave ? { revision: editingRevision } : await saveCloudDraft();
     if (version !== assessmentVersion || activeDraftId !== article.id) return;
     if (!saved) {
-      checkStatus('下書きの留めを確かむべし。文は未確認なり。', 'error');
+      checkStatus('下書きの留めを確かむべし。文はいまだ確かめず。', 'error');
       return;
     }
     const response = await fetch(publish ? '/api/publish' : '/api/assessment', {
@@ -1958,7 +2002,7 @@ async function checkArticle(publish = false) {
     if (version !== assessmentVersion || activeDraftId !== article.id || article.title !== title.value || article.body !== body.value) return;
     if (!response.ok) {
       if (result.error === 'assessment-missing') {
-        checkStatus('記録なし。再確認を', 'warning');
+        checkStatus('しるしなし。今一度確かむべし。', 'warning');
         $('assessment-open').removeAttribute('data-checked');
         return;
       }
@@ -1979,7 +2023,7 @@ async function checkArticle(publish = false) {
         try { persistDraft(current); } catch { /* The server already published the saved version. */ }
         renderDraftDetails();
       }
-      checkStatus('公開済', 'saved');
+      checkStatus('文を掲げたり', 'saved');
       notifyReader('文を掲げたり');
       const link = document.createElement('a'); link.href = '#read-' + result.post.id; link.textContent = '掲げし文を読む';
       $('check-actions').append(link);
@@ -1988,12 +2032,12 @@ async function checkArticle(publish = false) {
     }
     if (!isPublicationApproved(result)) return showReview(assessmentHighlights(result.passages), publish);
     if (publish) return checkStatus(assessmentErrors['invalid-response'], 'error');
-    const verdict = result.exemption === 'poem-only-v1' ? '歌のみ・投稿可' : '投稿可';
+    const verdict = result.exemption === 'poem-only-v1' ? '歌のみなり。掲ぐるに障りなし。' : '掲ぐるに障りなし。';
     checkStatus(verdict, 'saved');
     notifyReader(verdict);
   } catch {
     if (version === assessmentVersion) checkStatus(saved ? assessmentErrors['connection-error']
-      : '下書きを留め得ず。文は未確認なり。', 'error');
+      : '下書きを留め得ず。文はいまだ確かめず。', 'error');
   } finally {
     if (assessmentController && assessmentController !== controller) return;
     publicationBusy = false;
@@ -2016,14 +2060,14 @@ const guidePages = [
   ['文をひらく', '「書く」より「わが文」を開くべし。「新しく書く」は白紙より始む。下書きは「書きつづく」、掲げし文は「改む」より開くべし。'],
   ['文を探す', '題・文のことば・作者の名を記し、辞書の絵を押すべし。公開札を選べば、同じ札の文をたどれる。'],
   ['栞と共有', '文を読みつつ「栞」を押せば、この端末に印を残す。名を替へても印は残る。「共有」は文のありかを人に伝ふるものなり。'],
-  ['公開札', '「公開札」にて「札を追加」を押し、八枚まで付けられる。文を掲ぐれば人に見ゆ。「下書きの分類」は己のみ見るものなり。'],
-  ['下書きの分類', '「わが文」より「下書きの分類」を開き、「分類を作る」にて名を付け、文を選びて留むべし。'],
+  ['公開札', '「公開札」にて「札を添ふ」を押し、八枚まで添ふべし。文を掲ぐれば人に見ゆ。「下書きの分類」は己のみ見るものなり。'],
+  ['下書きの分類', '「わが文」より「下書きの分類」を開き、「分類を設く」にて名を付け、文を選びて留むべし。'],
   ['筆に集中す', '用紙の縁の「筆に集中す」にて用紙のみを広げ、「元に戻る」にて戻る。広き画面にては「並べて見る」にて書きつつ見返すべし。'],
-  ['古文の確かめ', '「投稿可」なら題と文を改めぬ限り確かめ直さず。見直すところあらば「初めへ」「次へ」にて印をたどるべし。掲げし文は「掲げ直す」まで改まらず。'],
+  ['古文の確かめ', '「掲ぐるに障りなし」とあらば題と文を改めぬ限り確かめ直さず。見直すところあらば「初めへ」「次へ」にて印をたどるべし。掲げし文は「掲げ直す」まで改まらず。'],
   ['文をたどる', '縦の文は右より左へ続く。本文のみ左右へたどるべし。この手引きは「次の頁へ」にてめくる。'],
   ['今のことば', '今のことばは %%ことば%% と囲むべし。一囲み五十字まで。囲みを続けて置くべからず。'],
   ['歌を添ふ', '歌は //歌// と囲むべし。句ごとに行を改めば、段を付けて見ゆ。五つの句は、下の二つを一段上ぐ。'],
-  ['文を書き留む', '書き改めてこの巻の別の画面へ移れば、この手もとに控へを留む。名に結びて留むるには「下書きを留む」を押し、「保存済」と出るを確かむべし。古文の確かめは一日五度まで。同じ文の確かめ直しは数へず。'],
+  ['文を書き留む', '書き改めてこの巻の別の画面へ移れば、この手もとに控へを留む。名に結びて留むるには「下書きを留む」を押し、「留めたり」と出るを確かむべし。古文の確かめは一日五度まで。同じ文の確かめ直しは数へず。'],
 ];
 $('guide-refresh').addEventListener('click', renderGuide);
 let guidePage = 0;
@@ -2095,7 +2139,7 @@ function route(focus = true) {
       window.history.replaceState(null, '', renderedHash || '#draft-' + activeDraftId);
       return;
     }
-    notifyReader('端末に控えたり');
+    notifyReader('手もとに控へたり');
   }
   if (requestedId && !currentUser && sessionRestored) {
     window.history.replaceState(null, '', '/admin/posts');
@@ -2130,7 +2174,6 @@ function route(focus = true) {
     setParallel(false);
     renderDrafts();
   }
-  $('document-info').open = false;
   $('document-info').hidden = recoveringDraft;
   $('account-menu').open = false;
   if (requestedId && !draft && storageAvailable && sessionRestored) {
@@ -2140,7 +2183,7 @@ function route(focus = true) {
     if (!account && !categories && (link.dataset.nav === 'write') === (writing || drafts)) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   }
-  $('drafts-back').hidden = !(writing || author || categories);
+  $('drafts-back').hidden = !(author || categories);
   $('drafts-back').textContent = writing || categories ? 'わが文へ' : '文どもへ';
   $('drafts-back').href = writing || categories ? '#write' : '#list';
   $('read-back').textContent = match && authorAnchor ? '作者の文へ' : '文どもへ';
@@ -2196,7 +2239,7 @@ window.addEventListener('beforeunload', (event) => {
   }
 });
 route(false);
-restoreSession().then(() => { sessionRestored = true; route(false); return completePasswordLink(); });
+restoreSession().then(() => { sessionRestored = true; if (new URL(location.href).searchParams.get('recovery') === '1') return completePasswordLink(); route(false); });
 loadPublicPosts();
 
 // Let sticky navigation and anchor targets track the actual wrapped header.
@@ -2282,7 +2325,7 @@ async function showCategories() {
     form.hidden = false;
     status.textContent = '';
     name.value = category.name;
-    choices.replaceChildren(data.drafts.length ? '分類する下書き' : '文いまだなし。');
+    choices.replaceChildren(data.drafts.length ? '分かつべき下書き' : '文いまだなし。');
     const selected = new Set(category.draftIds);
     for (const draft of data.drafts) {
       const label = document.createElement('label');

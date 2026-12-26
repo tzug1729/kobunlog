@@ -125,6 +125,9 @@ export default function Account() {
                 <button id="auth-mode-login" type="button" hidden>
                   入り口へ
                 </button>
+                <button id="auth-forgot" type="button">
+                  合ひことばを忘れしとき
+                </button>
                 <button id="auth-mode-signup" type="button">
                   初めて名を記す
                 </button>
@@ -209,7 +212,7 @@ export default function Account() {
               </button>
             </div>
             <p id="account-instructions" className="vertical">
-              確かめの便りを送り、同じブラウザで道しるべを開きて、新たな合ひことばを定む。
+              確かめの便りを送り、同じ窓にて道しるべを開き、新たなる合ひことばを定む。
             </p>
             <div className="credential-input" hidden>
               <input

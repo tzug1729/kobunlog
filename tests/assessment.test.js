@@ -44,7 +44,7 @@ test('未設定・空文・構文不正・対象なし・超過は通信しな�
     [{ title: '', body: '' }, 'empty-input'],
     [{ title: '', body: '%%未完' }, 'invalid-syntax'],
     [{ title: '題', body: '%%補足%%' }, 'no-target'],
-    [{ title: '', body: 'あ'.repeat(5001) }, 'input-too-long'],
+    [{ title: '', body: 'あ'.repeat(ASSESSMENT_LIMITS.body + 1) }, 'input-too-long'],
     [{ title: '', body: '文。'.repeat(33) }, 'too-many-passages'],
   ]) assert.equal((await (await handler(request(input))).json()).error, error);
   assert.equal((await handler(request(article, { origin: 'https://elsewhere.example' }))).status, 403);

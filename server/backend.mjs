@@ -226,7 +226,7 @@ export function createBackendHandler({
     }
     if (pathname === '/api/auth' && request.method === 'GET') return json(200, { configured, supportsProfiles: true, supportsUsername: true, supportsJapaneseNames: true, user: auth.user ? await withProfile(auth.user, auth.token) : null }, auth.cookie);
     if (!configured) return json(503, { error: 'not-configured' });
-    if (!auth.user) return json(401, { error: 'login-required' }, auth.cookie);
+    if (!auth.user && !(pathname === '/api/account' && request.method === 'POST')) return json(401, { error: 'login-required' }, auth.cookie);
     const respond = (status, data) => json(status, data, auth.cookie);
     if (pathname === '/api/categories') return handleCategories({ request, auth, provider, respond, uuid });
     if (pathname === '/api/account') return handleAccount({request,auth,provider,withProfile,respond,serviceKey,sessionCookie,json});

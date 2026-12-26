@@ -12,7 +12,7 @@ const draft = {id,revision:1,title:'月の記',body:'秋は夕暮れ。',updated
 const post = {...draft,author_name:'紫',published_at:draft.updated_at,reaction_counts:{}};
 const settle = () => new Promise(resolve => setTimeout(resolve,25));
 
-async function page(t, path) {
+async function page(t, path, signedIn=true) {
   const dom = new JSDOM(source('index.html'), {url:'https://example.test/'+path,runScripts:'outside-only',pretendToBeVisual:true});
   const w = dom.window;
   t.after(()=>w.close());
@@ -24,7 +24,11 @@ async function page(t, path) {
     fetch:async(url,init={})=>{
       const body=JSON.parse(init.body || '{}');
       calls.push({url,body});
-      if (url==='/api/auth') return Response.json({user:{id,displayName:'紫'}});
+      if (url==='/api/auth') return Response.json({configured:true,user:signedIn?{id,displayName:'紫'}:null});
+      if (url==='/api/account') {
+        if (body.action==='password-verify') signedIn=true;
+        return Response.json({user:{id,displayName:'紫'},verified:true,changed:true});
+      }
       if (url==='/api/drafts') return Response.json({drafts:[draft],draft:{...draft,...body,revision:2}});
       if (url==='/api/assessment' && body.cachedOnly) return Response.json({error:'assessment-missing'},{status:409});
       if (url==='/api/assessment') return Response.json(result);
@@ -49,7 +53,7 @@ test('古文確認後の投稿は保存を繰り返さず、記録の再利用�
   assert.equal(get('body').value,draft.body);
   get('assessment-open').click();
   await settle();
-  assert.equal(get('check-message').textContent,'投稿可');
+  assert.equal(get('check-message').textContent,'掲ぐるに障りなし。');
   assert.equal(get('check-status').hidden,true);
   assert.equal(get('post-actions').nextElementSibling,get('format-strip'));
   assert.ok(get('post-actions').contains(get('save')));
@@ -59,7 +63,7 @@ test('古文確認後の投稿は保存を繰り返さず、記録の再利用�
   await settle();
   assert.equal(calls[0].url,'/api/publish');
   assert.equal(calls[0].body.cachedOnly,true);
-  assert.equal(get('check-message').textContent,'公開済');
+  assert.equal(get('check-message').textContent,'文を掲げたり');
 });
 test('公開札だけの変更では記録を維持し、題の編集後は新たに判定できる',async t=>{
   const {get,w,calls}=await page(t,'admin/posts/'+id);
@@ -79,6 +83,8 @@ test('公開札だけの変更では記録を維持し、題の編集後は新�
   input.value='月';
   get('tag-add').click();
   assert.equal(get('tag-error').hidden,false);
+  await settle();
+  assert.equal(get('notice-text').textContent,'この札はすでに添へたり。');
   input.value='秋';
   input.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Enter',bubbles:true}));
   assert.equal(get('tag-items').childElementCount,2);
@@ -150,4 +156,31 @@ test('本文の操作列から絵だけで反応を選べて、道具は常設�
     assert.ok(button.getAttribute('aria-label'));
     assert.equal(button.textContent,button.querySelector('span').textContent);
   }
+});
+
+test('入り口で合ひことばを忘れしとき、宛てだけで便りを求め、巻物に知らせる',async t=>{
+  const {get,calls}=await page(t,'#list',false);
+  get('auth-open').click();
+  get('auth-forgot').click();
+  assert.ok(get('auth-password').closest('[hidden]'));
+  get('auth-email').value='writer@example.test';
+  get('auth-form').requestSubmit();
+  await settle();
+  assert.deepEqual(calls.at(-1).body,{action:'password-forgot',email:'writer@example.test'});
+  assert.ok(get('auth-window').contains(get('scroll-notice')));
+  assert.match(get('notice-text').textContent,/便りの届くべし/);
+});
+
+test('便りから戻ると符号を消し、合ひことばを改むる欄を開く',async t=>{
+  const {get,calls,w}=await page(t,'?recovery=1&code=test-auth-code',false);
+  await settle();
+  assert.equal(w.location.search,'');
+  assert.equal(w.location.hash,'#account');
+  assert.equal(get('account-password').disabled,false);
+  assert.equal(get('account-password').readOnly,false);
+  get('account-password').value='Example123';
+  get('account-password-action').click();
+  await settle();
+  assert.deepEqual(calls.filter(c=>c.url==='/api/account' && c.body.action).map(c=>c.body.action),['password-verify','password']);
+  assert.equal(get('account-password').value,'');
 });

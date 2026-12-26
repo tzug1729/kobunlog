@@ -110,3 +110,42 @@ test('確認リンクは元のブラウザーのPKCE検証子なしでは使え�
  req.headers.set('cookie','kobunlog_session='+Buffer.from(JSON.stringify(session)).toString('base64url'));
  const response=await handler(req);assert.equal(response.status,400);assert.equal((await response.json()).error,'invalid-link');
 });
+
+test('未ログインでも便りを求められ、同じブラウザで確かめた本人にだけ変更の証を発行する',async()=>{
+ const handler=setup((url,init)=>{
+  const data=JSON.parse(init.body);
+  if(url.includes('/recover?')){
+   assert.equal(data.email,email);
+   assert.equal(new URL(url).searchParams.get('redirect_to'),origin+'/?recovery=1');
+   assert.equal(data.code_challenge_method,'s256');
+   return Response.json({});
+  }
+  if(url.includes('grant_type=pkce')){
+   assert.equal(data.code_verifier.length,43);
+   return Response.json({...session,user:{id,email}});
+  }
+  assert.ok(url.endsWith('/kobunlog_password_proof'));
+  assert.equal(data.p_owner,id);
+  assert.equal(data.p_action,'verify');
+  return Response.json(true);
+ });
+ const link=await handler(request({action:'password-forgot',email},false));
+ assert.equal(link.status,200);
+ const reset=link.headers.get('set-cookie');
+ assert.match(reset,/HttpOnly/);
+ const verify={action:'password-verify',code:'test-auth-code'};
+ assert.equal((await handler(request(verify,false))).status,400);
+ const req=request(verify,false);
+ req.headers.set('cookie',reset.split(';')[0]);
+ const result=await handler(req);
+ assert.equal(result.status,200);
+ assert.deepEqual(await result.json(),{verified:true});
+ assert.equal(result.headers.getSetCookie().length,2);
+ for(const action of ['password','password-link','rename','email']){
+  assert.equal((await handler(request({action},false))).status,401);
+ }
+});
+test('再設定の便りで未登録の宛てを知らせない',async()=>{
+ const handler=setup(()=>Response.json({error:'unknown'},{status:422}));
+ assert.deepEqual(await (await handler(request({action:'password-forgot',email},false))).json(),{linkSent:true});
+});

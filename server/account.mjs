@@ -9,8 +9,10 @@ export async function handleAccount({request,auth,provider,withProfile,respond,s
   if (request.method !== 'POST') return respond(405,{error:'method-not-allowed'});
   let input;
   try {input=await readAssessmentInput(request);} catch {return respond(400,{error:'invalid-input'});}
+  const anonymous = !auth.user;
+  if (anonymous && !['password-forgot','password-verify'].includes(input?.action)) return respond(401,{error:'login-required'});
   if (!serviceKey) return respond(503,{error:'profiles-unavailable'});
-  const proof = createHash('sha256').update(JSON.stringify([auth.token,auth.user.email])).digest('hex');
+  const proof = !anonymous && createHash('sha256').update(JSON.stringify([auth.token,auth.user.email])).digest('hex');
   if (input?.action === 'rename') {
     const name=displayNameInput(input.displayName);
     if (!name) return respond(400,{error:'invalid-profile'});
@@ -33,31 +35,38 @@ export async function handleAccount({request,auth,provider,withProfile,respond,s
     return 'kobunlog_password_verifier=' + value + '; Path=/api/account; HttpOnly; SameSite=Strict; Max-Age=' + (value ? 600 : 0)
       + (new URL(request.url).protocol === 'https:' ? '; Secure' : '');
   }
-  if (input?.action === 'password-link') {
-    if (!emailInput(auth.user.email)) return respond(400,{error:'invalid-email'});
-    const cleared = await provider('/rest/v1/rpc/kobunlog_password_proof',{method:'POST',admin:true,body:{p_owner:auth.user.id,p_session:proof,p_action:'clear'}});
-    if (!cleared.ok || cleared.data !== true) return respond(503,{error:'profiles-unavailable'});
+  if (input?.action === 'password-link' || input?.action === 'password-forgot') {
+    const forgot = input.action === 'password-forgot';
+    const email = emailInput(forgot ? input.email : auth.user.email);
+    if (!email) return respond(400,{error:'invalid-email'});
+    if (!forgot) {
+      const cleared = await provider('/rest/v1/rpc/kobunlog_password_proof',{method:'POST',admin:true,body:{p_owner:auth.user.id,p_session:proof,p_action:'clear'}});
+      if (!cleared.ok || cleared.data !== true) return respond(503,{error:'profiles-unavailable'});
+    }
     const verifier = randomBytes(32).toString('base64url');
     const challenge = createHash('sha256').update(verifier).digest('base64url');
     const callback = new URL('/?recovery=1', request.url).href;
     const result = await provider('/auth/v1/recover?redirect_to=' + encodeURIComponent(callback), {method:'POST',body:{
-      email:auth.user.email,code_challenge:challenge,code_challenge_method:'s256',
+      email,code_challenge:challenge,code_challenge_method:'s256',
     }});
-    if (!result.ok) return respond(result.status===429?429:502,{error:result.status===429?'auth-limit':'code-send-failed'});
+    if (!result.ok && !(forgot && result.status >= 400 && result.status < 500 && result.status !== 429)) return respond(result.status===429?429:502,{error:result.status===429?'auth-limit':'code-send-failed'});
     const response = respond(200,{linkSent:true});
-    response.headers.append('Set-Cookie',verifierCookie(verifier));
+    response.headers.append('Set-Cookie',verifierCookie((forgot ? 'reset.' : '') + verifier));
     return response;
   }
   if (input?.action === 'password-verify') {
-    const verifier = request.headers.get('cookie')?.split(';').map(part=>part.trim()).find(part=>part.startsWith('kobunlog_password_verifier='))?.slice('kobunlog_password_verifier='.length);
-    if (!emailInput(auth.user.email) || typeof input.code !== 'string' || !/^[A-Za-z0-9_-]{8,512}$/.test(input.code)
+    const raw = request.headers.get('cookie')?.split(';').map(part=>part.trim()).find(part=>part.startsWith('kobunlog_password_verifier='))?.slice('kobunlog_password_verifier='.length);
+    const forgot = raw?.startsWith('reset.');
+    const verifier = forgot ? raw.slice(6) : raw;
+    if ((anonymous && !forgot) || typeof input.code !== 'string' || !/^[A-Za-z0-9_-]{8,512}$/.test(input.code)
       || !verifier || !/^[A-Za-z0-9_-]{43}$/.test(verifier)) return respond(400,{error:'invalid-link'});
     const result = await provider('/auth/v1/token?grant_type=pkce',{method:'POST',body:{auth_code:input.code,code_verifier:verifier}});
     const session = result.data;
-    if (!result.ok || session?.user?.id!==auth.user.id || emailInput(session.user.email)!==auth.user.email
+    const email = emailInput(session?.user?.email);
+    if (!result.ok || !session?.user?.id || !email || (!anonymous && (session.user.id!==auth.user.id || email!==auth.user.email))
       || typeof session.access_token!=='string' || typeof session.refresh_token!=='string') return respond(400,{error:'invalid-link'});
-    const fingerprint=createHash('sha256').update(JSON.stringify([session.access_token,auth.user.email])).digest('hex');
-    const recorded=await provider('/rest/v1/rpc/kobunlog_password_proof',{method:'POST',admin:true,body:{p_owner:auth.user.id,p_session:fingerprint,p_action:'verify'}});
+    const fingerprint=createHash('sha256').update(JSON.stringify([session.access_token,email])).digest('hex');
+    const recorded=await provider('/rest/v1/rpc/kobunlog_password_proof',{method:'POST',admin:true,body:{p_owner:session.user.id,p_session:fingerprint,p_action:'verify'}});
     if (!recorded.ok || recorded.data!==true) return respond(503,{error:'profiles-unavailable'});
     const response=json(200,{verified:true},sessionCookie(request,session));
     response.headers.append('Set-Cookie',verifierCookie(''));

@@ -39,18 +39,14 @@ export default function Editor() {
             公開札
           </button>
 
-          <details id="document-info">
-            <summary className="vertical">文のこと</summary>
-            <div className="document-actions paper">
-              <p id="draft-details" className="draft-details vertical"></p>
-              <a id="public-version" className="vertical" hidden>
-                掲げし文を読む
-              </a>
-              <button id="edit-delete" type="button">
-                文を消す
-              </button>
-            </div>
-          </details>
+          <div id="document-info">
+            <a id="public-version" className="vertical" hidden>
+              掲げし文を読む
+            </a>
+            <button id="edit-delete" type="button">
+              文を消す
+            </button>
+          </div>
           <p id="save-status" className="page-status" role="status" aria-live="polite"></p>
           <div id="check-status" hidden>
             <span id="check-message" role="status" aria-atomic="true"></span>
@@ -67,6 +63,9 @@ export default function Editor() {
                   role="group"
                   aria-label="文を留むるわざ"
                 >
+                  <a id="write-back" className="vertical" href="#write">
+                    わが文へ
+                  </a>
                   <button id="publish" className="primary" type="button">
                     文を掲ぐ
                   </button>
@@ -92,12 +91,6 @@ export default function Editor() {
                       今の語を囲む
                     </button>
 
-                    <button type="button" id="undo">
-                      前に戻す
-                    </button>
-                    <button type="button" id="redo">
-                      また進む
-                    </button>
                     <div id="format-inline" role="group" aria-label="選びし文字">
                       <button type="button" data-format="strong">
                         太くす
@@ -121,6 +114,14 @@ export default function Editor() {
                       </button>
                     </div>
                   </fieldset>
+                  <div id="history-tools">
+                    <button type="button" id="undo">
+                      もとに返す
+                    </button>
+                    <button type="button" id="redo">
+                      やり直す
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
@@ -128,16 +129,16 @@ export default function Editor() {
           <form id="tag-form" hidden>
             <textarea
               id="tag-input"
-              aria-label="札名"
+              aria-label="札の名"
               aria-describedby="tag-error"
               rows={1}
             ></textarea>
             <button id="tag-add" type="submit" className="primary">
-              タグを追加
+              札を添ふ
             </button>
             <div id="tag-items" role="group" aria-label="公開札"></div>
             <button type="button" id="tag-close">
-              閉じる
+              閉づ
             </button>
             <p id="tag-error" role="alert" hidden></p>
           </form>
