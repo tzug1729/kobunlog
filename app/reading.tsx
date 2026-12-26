@@ -65,7 +65,9 @@ export default function Reading() {
         <div className="tools">
           <div className="page-heading">
             <div className="page-heading-actions">
-              <h1>文を読む</h1>
+              <a id="read-back" className="vertical" href="#list">
+                文どもへ
+              </a>
               <button id="bookmark" aria-pressed="false" disabled>
                 <svg aria-hidden="true" viewBox="0 0 24 24">
                   <path d="M5 3h14v18l-7-5-7 5z" />
@@ -77,6 +79,14 @@ export default function Reading() {
                   <path d="M12 15V2m-5 5 5-5 5 5M6 10H3v11h18V10h-3" />
                 </svg>
                 共有
+              </button>
+              <div
+                id="reaction-buttons"
+                role="group"
+                aria-label="反応を選ぶ。再び押して取り消す"
+              ></div>
+              <button id="reaction-refresh" type="button" hidden>
+                読み直す
               </button>
             </div>
             <p id="read-status" className="page-status" role="status"></p>
@@ -94,14 +104,7 @@ export default function Reading() {
           >
             <div className="read-title">
               <h1 id="read-heading" className="vertical"></h1>
-              <div
-                id="reaction-buttons"
-                role="group"
-                aria-label="反応を選ぶ。再び押して取り消す"
-              ></div>
-              <button id="reaction-refresh" type="button" hidden>
-                読み直す
-              </button>
+
               <a id="read-author" className="author vertical"></a>
               <p id="read-dates" className="article-dates vertical"></p>
               <div id="read-tags" className="tag-list"></div>

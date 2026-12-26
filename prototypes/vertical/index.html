@@ -59,13 +59,13 @@
       </section>
       <section id="read-view" class="workspace" aria-labelledby="read-heading" hidden>
         <div class="tools">
-          <div class="page-heading"><div class="page-heading-actions"><h1>文を読む</h1>
+          <div class="page-heading"><div class="page-heading-actions"><a id="read-back" class="vertical" href="#list">文どもへ</a>
             <button id="bookmark" aria-pressed="false" disabled><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 3h14v18l-7-5-7 5z"/></svg>栞</button>
-            <button id="share" disabled><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 15V2m-5 5 5-5 5 5M6 10H3v11h18V10h-3"/></svg>共有</button></div><p id="read-status" class="page-status" role="status"></p></div>
+            <button id="share" disabled><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 15V2m-5 5 5-5 5 5M6 10H3v11h18V10h-3"/></svg>共有</button><div id="reaction-buttons" role="group" aria-label="反応を選ぶ。再び押して取り消す"></div><button id="reaction-refresh" type="button" hidden>読み直す</button></div><p id="read-status" class="page-status" role="status"></p></div>
           <p id="read-help" class="sr-only">文は右より左へ続く。左右へたどりて読むべし。</p>
         </div>
         <div class="reading-shell paper" hidden><article id="reading" class="reading vertical" tabindex="0" aria-describedby="read-help">
-          <div class="read-title"><h1 id="read-heading" class="vertical"></h1><div id="reaction-buttons" role="group" aria-label="反応を選ぶ。再び押して取り消す"></div><button id="reaction-refresh" type="button" hidden>読み直す</button><a id="read-author" class="author vertical"></a><p id="read-dates" class="article-dates vertical"></p><div id="read-tags" class="tag-list"></div></div><div id="read-body" class="prose"></div>
+          <div class="read-title"><h1 id="read-heading" class="vertical"></h1><a id="read-author" class="author vertical"></a><p id="read-dates" class="article-dates vertical"></p><div id="read-tags" class="tag-list"></div></div><div id="read-body" class="prose"></div>
         </article></div>
       </section>
       <section id="drafts-view" class="workspace" aria-labelledby="drafts-heading" hidden>

@@ -35,6 +35,8 @@ test('Reactの目次は公開記事と札を描き、札の選択と解除を伝
   await act(() => {window.dispatchEvent(new window.CustomEvent('kobunlog:posts',{detail}));});
   assert.equal(document.querySelector('.article-link').getAttribute('href'),'#read-example');
   assert.equal(document.querySelector('h2').textContent,'春の記');
+  assert.equal(document.querySelector('h2').previousElementSibling.className,'reaction-counts');
+  assert.equal(document.querySelector('.read-tail'),null);
   assert.equal(document.querySelector('.article-title .reaction-counts').textContent,'一');
   document.querySelector('[aria-pressed=true]').click();
   document.querySelector('#shelf-tags button').click();

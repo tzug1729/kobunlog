@@ -116,11 +116,12 @@ test('栞はこのブラウザーに残し、共有するのは公開記事のUR
   assert.ok(calls.some(call=>call.url==='/api/posts?tag='+encodeURIComponent('秋')));
 });
 
-test('本文の題の横から絵だけで反応を選べて、道具は常設される',async t=>{
+test('本文の操作列から絵だけで反応を選べて、道具は常設される',async t=>{
   const {get}=await page(t,'#read-'+id);
   assert.equal(get('format-tools').hidden,false);
   assert.equal(get('format-toggle'),null);
-  assert.equal(get('reaction-buttons').parentElement,get('read-heading').parentElement);
+  assert.equal(get('drafts-back').hidden,true);
+  assert.deepEqual([...get('share').parentElement.children].map(el=>el.id),['read-back','bookmark','share','reaction-buttons','reaction-refresh']);
   const buttons=get('reaction-buttons').querySelectorAll('button');
   assert.equal(buttons.length,6);
   for (const button of buttons) {

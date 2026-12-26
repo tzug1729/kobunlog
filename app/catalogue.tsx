@@ -56,7 +56,6 @@ export default function Catalogue() {
             <article key={post.id} className="article-row">
               <a className="article-link" href={'#read-' + post.id}>
                 <div className="article-title">
-                  <h2 className="vertical">{post.title}</h2>
                   {post.reactions.length > 0 && (
                     <div className="reaction-counts">
                       {post.reactions.map((item) => (
@@ -73,12 +72,11 @@ export default function Catalogue() {
                       ))}
                     </div>
                   )}
+                  <h2 className="vertical">{post.title}</h2>
                   <p className="author vertical">{post.author}</p>
                   <p className="article-dates vertical">{post.date}</p>
                 </div>
-                <div className="read-tail">
-                  <span className="vertical read-more">続きを読む</span>
-                </div>
+                <span className="vertical read-more">続きを読む</span>
               </a>
             </article>
           ))}

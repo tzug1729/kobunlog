@@ -276,8 +276,6 @@ function renderPosts() {
   dates.className = 'article-dates vertical';
   dates.textContent = formatJapaneseDate(sample.published_at);
   titleGroup.append(heading, author, dates);
-  const tail = document.createElement('div'); tail.className = 'read-tail';
-  tail.append(more);
   const counts = document.createElement('div');
   counts.className = 'reaction-counts';
   for (const item of topReactions(sample.reaction_counts, REACTIONS, 3)) {
@@ -286,8 +284,8 @@ function renderPosts() {
     line.append(image, formatCount(sample.reaction_counts[item.id]));
     counts.append(line);
   }
-  if (counts.children.length) heading.after(counts);
-  link.append(titleGroup, excerpt, tail);
+  if (counts.children.length) heading.before(counts);
+  link.append(titleGroup, excerpt, more);
   row.append(link);
   if (sample.tags?.length) {
     const tags = document.createElement('div');
@@ -400,6 +398,7 @@ async function loadPost(id) {
     if (deleted || missing) {
       shell.hidden = true;
       displayedPostId = null;
+      renderReactions();
       updateBookmark(null);
       removePublicPost(id);
       pageStatus('read-status', deleted ? 'この文は消されたり。' : 'この文は見つからず。', true);
@@ -441,7 +440,8 @@ function reactionButton(item) {
 }
 function renderReactions() {
   $('reaction-refresh').disabled = reactionBusy;
-  $('reaction-refresh').hidden = reactionLoaded || reactionBusy;
+  $('reaction-buttons').hidden = !displayedPostId;
+  $('reaction-refresh').hidden = !displayedPostId || reactionLoaded || reactionBusy;
   const container = $('reaction-buttons'), items = REACTIONS;
   if (container.children.length !== items.length ||
       items.some((item, i) => container.children[i].dataset.reactionId !== item.id)) {
@@ -2100,9 +2100,11 @@ function route(focus = true) {
     if (!account && !categories && (link.dataset.nav === 'write') === (writing || drafts)) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   }
-  $('drafts-back').hidden = !(writing || match || author || categories);
-  $('drafts-back').textContent = writing || categories ? 'わが文へ' : match && authorAnchor ? '作者の文へ' : '文どもへ';
-  $('drafts-back').href = writing || categories ? '#write' : match && authorAnchor ? '#author-' + authorAnchor : '#list';
+  $('drafts-back').hidden = !(writing || author || categories);
+  $('drafts-back').textContent = writing || categories ? 'わが文へ' : '文どもへ';
+  $('drafts-back').href = writing || categories ? '#write' : '#list';
+  $('read-back').textContent = match && authorAnchor ? '作者の文へ' : '文どもへ';
+  $('read-back').href = match && authorAnchor ? '#author-' + authorAnchor : '#list';
   if (categories && categoryReturn === '#account') {
     $('drafts-back').textContent = '名の定めへ';
     $('drafts-back').href = '#account';
