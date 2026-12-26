@@ -30,15 +30,16 @@ let recoveringDraft = false;
 let lastFocusedField = body;
 let selection = { field: body, start: 0, end: 0, direction: 'none', left: 0, top: 0 };
 
-let lastSaveMessage = '';
 let publicationBusy = false;
 const saveFeedback = createSaveFeedback(({ label, state, message }) => {
-  lastSaveMessage = message;
   $('save').textContent = publicationBusy ? '下書きを留む' : label;
   $('save').dataset.state = state;
+  if (state === 'error') setFocusMode(false);
   $('save').title = state === 'error' ? message : '';
-  $('save-status').textContent = publicationBusy || (assessmentBusy && state !== 'error') ? '' :
-    state === 'saved' || state === 'saving' ? '' : message;
+  const quiet = !state && (message === '未保存' || message === '文、まだ留めず。');
+  $('save').classList.toggle('unsaved', quiet);
+  $('save').setAttribute('aria-label', $('save').textContent + (quiet ? '、未保存' : ''));
+  $('save-status').textContent = state === 'error' || (!state && !quiet) ? message : '';
   if (!publicationBusy && !assessmentBusy && state === 'saved') notifyReader(message.includes('手もと') ? '端末に控えたり' : '保存済');
 });
 function status(message = '', state = '') { saveFeedback(message, state); }
@@ -192,7 +193,8 @@ function setTags(tags) {
 }
 $('tag-open').onclick = () => {
   if (publicationBusy || assessmentBusy || recoveringDraft) return;
-  $('tag-input').value = draftTags.join('、');
+  $('tag-input').value = '';
+  renderTagItems();
   $('tag-error').hidden = true;
   if (!$('tag-form').hidden) return closeTagForm();
   $('tag-form').hidden = false;
@@ -204,24 +206,58 @@ function closeTagForm() {
   $('tag-open').setAttribute('aria-expanded','false');
   $('tag-open').focus();
 }
+function renderTagItems() {
+  $('tag-items').replaceChildren(...draftTags.map(tag => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = tag + '　×';
+    button.setAttribute('aria-label', tag + 'を外す');
+    button.onclick = () => changeTags(draftTags.filter(item => item !== tag));
+    return button;
+  }));
+}
+function changeTags(tags) {
+  setTags(tags);
+  hasUnsavedChanges = true;
+  status('未保存');
+  renderTagItems();
+  $('tag-error').hidden = true;
+  $('tag-input').focus();
+}
+function addTag() {
+  const input = $('tag-input');
+  const tag = input.value.trim().replace(/^[＃#]/,'');
+  const error = !validTags([tag]) ? '空白や読点を含めず、二十字以内で入力してください。'
+    : draftTags.includes(tag) ? 'すでに追加した札です。'
+    : draftTags.length >= 8 ? '札は八枚までです。' : '';
+  if (error) {
+    $('tag-error').textContent = error;
+    $('tag-error').hidden = false;
+    input.focus();
+    return false;
+  }
+  input.value = '';
+  changeTags([...draftTags, tag]);
+  return true;
+}
+function finishTags() {
+  if ($('tag-form').hidden) return true;
+  if ($('tag-input').value.trim() && !addTag()) return false;
+  closeTagForm();
+  return true;
+}
 $('tag-close').onclick = closeTagForm;
 $('tag-form').onkeydown = event => {
-  if (event.key === 'Escape' && !event.isComposing) closeTagForm();
+  if (event.isComposing || event.keyCode === 229) return;
+  if (event.key === 'Escape') closeTagForm();
+  if (event.key === 'Enter' && event.target === $('tag-input')) {
+    event.preventDefault();
+    addTag();
+  }
 };
 $('tag-form').onsubmit = event => {
   event.preventDefault();
-  const tags = [...new Set($('tag-input').value.split(/[、,\s]+/).map(t=>t.replace(/^[＃#]/,'')).filter(Boolean))];
-  if (!validTags(tags)) {
-    $('tag-error').hidden = false;
-    $('tag-error').textContent = '枚数と文字を見直すべし';
-    return;
-  }
-  if (JSON.stringify(tags) !== JSON.stringify(draftTags)) {
-    setTags(tags);
-    hasUnsavedChanges = true;
-    status('未保存');
-  }
-  closeTagForm();
+  addTag();
 };
 
 function renderPosts() {
@@ -972,10 +1008,7 @@ function saveDraft() {
   }
 }
 $('save').addEventListener('click', () => {
-  if (!$('tag-form').hidden) {
-    $('tag-form').requestSubmit();
-    if (!$('tag-form').hidden) return;
-  }
+  if (!finishTags()) return;
   return currentUser ? saveCloudDraft() : saveDraft();
 });
 
@@ -1077,6 +1110,7 @@ function closePreview(focus = true, locateIssue = false) {
   $('preview-panel').hidden = !sheet.classList.contains('parallel');
   $('editor-fields').hidden = false;
   $('format-band').hidden = recoveringDraft;
+  $('format-strip').hidden = false;
   $('preview-open').hidden = false;
   $('preview-close').hidden = true;
   for (const button of document.querySelectorAll('[data-format]')) button.disabled = composing;
@@ -1123,7 +1157,7 @@ function openPreview() {
     $('issues').append(row);
   }
   $('editor-fields').hidden = true;
-  $('format-band').hidden = true;
+  $('format-strip').hidden = true;
   $('preview-open').hidden = true;
   $('preview-panel').hidden = false;
   $('preview-close').hidden = false;
@@ -1755,11 +1789,11 @@ const assessmentErrors = {
   'connection-error': '確かめ得ず。下書きは留めたり。改めて試むべし。',
 };
 function checkStatus(message, state = '') {
-  $('check-status').hidden = !message;
+  $('check-status').hidden = !message || state === 'saved' || message === '未確認';
   $('check-actions').replaceChildren();
   if ($('check-message').textContent !== message) $('check-message').textContent = message;
   $('check-status').dataset.state = state;
-  if (state === 'error') notifyReader('確認できず');
+  if (state === 'error' || state === 'warning') setFocusMode(false);
   $('check-status').scrollLeft = 0;
 }
 function showReview(issues, publish, syntax = '') {
@@ -1771,7 +1805,6 @@ function showReview(issues, publish, syntax = '') {
   const prefix = (publish ? '文を掲げず。' : '') + syntax;
   const summary = syntax ? '囲みを見直す' : count ? '要確認　' + formatCount(count) + 'か所' : '文全体を見直すべし。';
   checkStatus((publish ? '文を掲げず。' : '') + summary, 'warning');
-  if (assessmentBusy) notifyReader((publish ? '未公開　' : '') + summary);
   if (!count) return;
   let current = -1;
   const controls = [];
@@ -1871,10 +1904,7 @@ function lockPublication(locked) {
 }
 async function checkArticle(publish = false) {
   if (recoveringDraft || composing || assessmentBusy || publicationBusy) return;
-  if (!$('tag-form').hidden) {
-    $('tag-form').requestSubmit();
-    if (!$('tag-form').hidden) return;
-  }
+  if (!finishTags()) return;
   if (publish && !title.value.trim()) { checkStatus('先に題を記すべし。', 'error'); title.focus(); return; }
   if (!body.value.trim()) { checkStatus(assessmentErrors['empty-input'], 'error'); return; }
   if (!currentUser) {
@@ -1976,7 +2006,7 @@ const guidePages = [
   ['文をひらく', '「書く」より「わが文」を開くべし。「新しく書く」は白紙より始む。下書きは「書きつづく」、掲げし文は「改む」より開くべし。'],
   ['文を探す', '題・文のことば・作者の名を記し、辞書の絵を押すべし。公開札を選べば、同じ札の文をたどれる。'],
   ['栞と共有', '文を読みつつ「栞」を押せば、この端末に印を残す。名を替へても印は残る。「共有」は文のありかを人に伝ふるものなり。'],
-  ['公開札', '「公開札」にて札を読点で区切り、八枚まで付けられる。文を掲ぐれば人に見ゆ。「下書きの分類」は己のみ見るものなり。'],
+  ['公開札', '「公開札」にて「タグを追加」を押し、八枚まで付けられる。文を掲ぐれば人に見ゆ。「下書きの分類」は己のみ見るものなり。'],
   ['下書きの分類', '「わが文」より「下書きの分類」を開き、「分類を作る」にて名を付け、文を選びて留むべし。'],
   ['筆に集中す', '用紙の縁の「筆に集中す」にて用紙のみを広げ、「元に戻る」にて戻る。広き画面にては「並べて見る」にて書きつつ見返すべし。'],
   ['古文の確かめ', '「投稿可」なら題と文を改めぬ限り確かめ直さず。見直すところあらば「初めへ」「次へ」にて印をたどるべし。掲げし文は「掲げ直す」まで改まらず。'],

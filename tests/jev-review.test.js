@@ -24,7 +24,7 @@ function editor() {
     title, body, formatCount, mergeIssueRanges, $: id => nodes[id],
     composing: false, publicationBusy: false, assessmentBusy: false,
     document: { createElement: () => ({ addEventListener(name, fn) { this[name] = fn; } }) },
-    syncHighlights() {}, closePreview() {},
+    syncHighlights() {}, closePreview() {}, setFocusMode(active) { assert.equal(active,false); },
   };
   runInNewContext(source.slice(source.indexOf('function checkStatus('), source.indexOf('function syncHighlights(')), context);
   return { context, buttons, message, style };

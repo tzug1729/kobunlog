@@ -19,14 +19,6 @@ export default function Editor() {
             </div>
           </div>
           <div id="editor-options">
-            <div className="action-group" role="group" aria-label="文を留むるわざ">
-              <button id="publish" className="primary" type="button">
-                文を掲ぐ
-              </button>
-              <button id="save" type="button">
-                下書きを留む
-              </button>
-            </div>
             <div className="action-group" role="group" aria-label="人に示す前の確かめ">
               <button id="preview-open" type="button">
                 見返す
@@ -46,17 +38,7 @@ export default function Editor() {
           <button id="tag-open" type="button" aria-controls="tag-form" aria-expanded="false">
             公開札
           </button>
-          <form id="tag-form" hidden>
-            <label>
-              公開札<textarea id="tag-input" placeholder="月、秋、歌"></textarea>
-            </label>
-            <p>読点で区切り、各二十字まで。八枚まで。</p>
-            <p id="tag-error" role="alert" hidden></p>
-            <button className="primary">付ける</button>
-            <button type="button" id="tag-close">
-              取消
-            </button>
-          </form>
+
           <details id="document-info">
             <summary className="vertical">文のこと</summary>
             <div className="document-actions paper">
@@ -69,9 +51,7 @@ export default function Editor() {
               </button>
             </div>
           </details>
-          <p id="save-status" className="page-status" role="status" aria-live="polite">
-            まだ留めず
-          </p>
+          <p id="save-status" className="page-status" role="status" aria-live="polite"></p>
           <div id="check-status" hidden>
             <span id="check-message" role="status" aria-atomic="true"></span>
             <span id="check-actions"></span>
@@ -81,55 +61,86 @@ export default function Editor() {
           <div className="format-band" id="format-band">
             <div className="format-dock">
               <div id="format-tools" className="paper" role="group" aria-label="文を書く道具">
-                <div className="sheet-modes">
-                  <button id="focus-mode" type="button" aria-pressed="false">
-                    筆に集中す
+                <div
+                  id="post-actions"
+                  className="action-group"
+                  role="group"
+                  aria-label="文を留むるわざ"
+                >
+                  <button id="publish" className="primary" type="button">
+                    文を掲ぐ
                   </button>
-                  <button id="parallel-mode" type="button" aria-pressed="false">
-                    並べて見る
+                  <button id="save" type="button">
+                    下書きを留む
                   </button>
                 </div>
-                <div id="format-note" role="status"></div>
-                <fieldset id="format-toolbar" aria-label="本文の道具">
-                  <button type="button" data-format="poem">
-                    歌を添ふ
-                  </button>
-                  <button type="button" data-format="modern">
-                    今の語を囲む
-                  </button>
+                <div id="format-strip">
+                  <div className="sheet-modes">
+                    <button id="focus-mode" type="button" aria-pressed="false">
+                      筆に集中す
+                    </button>
+                    <button id="parallel-mode" type="button" aria-pressed="false">
+                      並べて見る
+                    </button>
+                  </div>
+                  <div id="format-note" role="status"></div>
+                  <fieldset id="format-toolbar" aria-label="本文の道具">
+                    <button type="button" data-format="poem">
+                      歌を添ふ
+                    </button>
+                    <button type="button" data-format="modern">
+                      今の語を囲む
+                    </button>
 
-                  <button type="button" id="undo">
-                    前に戻す
-                  </button>
-                  <button type="button" id="redo">
-                    また進む
-                  </button>
-                  <div id="format-inline" role="group" aria-label="選びし文字">
-                    <button type="button" data-format="strong">
-                      太くす
+                    <button type="button" id="undo">
+                      前に戻す
                     </button>
-                    <button type="button" data-format="emphasis">
-                      かたぶく
+                    <button type="button" id="redo">
+                      また進む
                     </button>
-                    <button type="button" data-format="code">
-                      仕組みを囲む
-                    </button>
-                  </div>
-                  <div id="format-lines" role="group" aria-label="行ごとに">
-                    <button type="button" data-format="heading">
-                      見出し
-                    </button>
-                    <button type="button" data-format="quote">
-                      文を引く
-                    </button>
-                    <button type="button" data-format="list">
-                      箇条に記す
-                    </button>
-                  </div>
-                </fieldset>
+                    <div id="format-inline" role="group" aria-label="選びし文字">
+                      <button type="button" data-format="strong">
+                        太くす
+                      </button>
+                      <button type="button" data-format="emphasis">
+                        かたぶく
+                      </button>
+                      <button type="button" data-format="code">
+                        仕組みを囲む
+                      </button>
+                    </div>
+                    <div id="format-lines" role="group" aria-label="行ごとに">
+                      <button type="button" data-format="heading">
+                        見出し
+                      </button>
+                      <button type="button" data-format="quote">
+                        文を引く
+                      </button>
+                      <button type="button" data-format="list">
+                        箇条に記す
+                      </button>
+                    </div>
+                  </fieldset>
+                </div>
               </div>
             </div>
           </div>
+          <form id="tag-form" hidden>
+            <textarea
+              id="tag-input"
+              aria-label="タグ名"
+              aria-describedby="tag-error"
+              rows={1}
+            ></textarea>
+            <button id="tag-add" type="submit" className="primary">
+              タグを追加
+            </button>
+            <div id="tag-items" role="group" aria-label="公開札"></div>
+            <button type="button" id="tag-close">
+              閉じる
+            </button>
+            <p id="tag-error" role="alert" hidden></p>
+          </form>
           <p id="body-help" className="sr-only">
             文は右より左へ続く。今のことばは %%ことば%% と囲むべし。一囲みは五十字まで。
           </p>
