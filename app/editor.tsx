@@ -128,7 +128,7 @@ export default function Editor() {
           <form id="tag-form" hidden>
             <textarea
               id="tag-input"
-              aria-label="タグ名"
+              aria-label="札名"
               aria-describedby="tag-error"
               rows={1}
             ></textarea>

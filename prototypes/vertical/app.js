@@ -89,7 +89,7 @@ let noticeTimer;
 const reactNotice = $('scroll-notice').hasAttribute('data-react-notice');
 function notifyReader(message) {
   if (reactNotice) {
-    window.dispatchEvent(new CustomEvent('kobunlog:notice', {detail:message}));
+    window.dispatchEvent(new CustomEvent('kobunlog:notice', { detail: message }));
     return;
   }
   clearTimeout(noticeTimer);
@@ -119,7 +119,7 @@ $('bookmark').onclick = () => {
   const ids = bookmarks();
   const remove = ids.includes(displayedPostId);
   try {
-    localStorage.setItem(bookmarkKey, JSON.stringify(remove ? ids.filter(id => id !== displayedPostId) : [displayedPostId,...ids]));
+    localStorage.setItem(bookmarkKey, JSON.stringify(remove ? ids.filter(id => id !== displayedPostId) : [displayedPostId, ...ids]));
     updateBookmark(displayedPostId);
     notifyReader(remove ? '栞を外したり' : 'この端末に栞を挟みたり');
     if (filters.saved) loadPublicPosts();
@@ -153,7 +153,7 @@ function findPosts(options) {
   if (location.hash !== '#list') location.hash = '#list';
   loadPublicPosts();
 }
-$('bookmarks').onclick = () => findPosts(filters.saved ? {} : { saved:true });
+$('bookmarks').onclick = () => findPosts(filters.saved ? {} : { saved: true });
 $('clear-filter').onclick = () => {
   findPosts({});
   $('find-word').focus();
@@ -168,10 +168,10 @@ $('find-form').onkeydown = event => {
 $('find-form').onsubmit = event => {
   event.preventDefault();
   const q = $('find-word').value.trim();
-  const tag = $('find-tag').value.trim().replace(/^[＃#]/,'');
+  const tag = $('find-tag').value.trim().replace(/^[＃#]/, '');
   $('find-error').hidden = !tag || validTags([tag]);
   if (!$('find-error').hidden) { $('find-tag').focus(); $('find-tag').select(); return; }
-  findPosts({q,tag});
+  findPosts({ q, tag });
 };
 function renderTags(container, tags) {
   container.replaceChildren();
@@ -180,7 +180,7 @@ function renderTags(container, tags) {
     const button = document.createElement('button');
     button.textContent = tag;
     button.setAttribute('aria-label', tag + 'の文を探す');
-    button.onclick = () => findPosts({tag});
+    button.onclick = () => findPosts({ tag });
     container.append(button);
   }
 }
@@ -198,12 +198,12 @@ $('tag-open').onclick = () => {
   $('tag-error').hidden = true;
   if (!$('tag-form').hidden) return closeTagForm();
   $('tag-form').hidden = false;
-  $('tag-open').setAttribute('aria-expanded','true');
+  $('tag-open').setAttribute('aria-expanded', 'true');
   $('tag-input').focus();
 };
 function closeTagForm() {
   $('tag-form').hidden = true;
-  $('tag-open').setAttribute('aria-expanded','false');
+  $('tag-open').setAttribute('aria-expanded', 'false');
   $('tag-open').focus();
 }
 function renderTagItems() {
@@ -226,10 +226,10 @@ function changeTags(tags) {
 }
 function addTag() {
   const input = $('tag-input');
-  const tag = input.value.trim().replace(/^[＃#]/,'');
+  const tag = input.value.trim().replace(/^[＃#]/, '');
   const error = !validTags([tag]) ? '空白や読点を含めず、二十字以内で入力してください。'
     : draftTags.includes(tag) ? 'すでに追加した札です。'
-    : draftTags.length >= 8 ? '札は八枚までです。' : '';
+      : draftTags.length >= 8 ? '札は八枚までです。' : '';
   if (error) {
     $('tag-error').textContent = error;
     $('tag-error').hidden = false;
@@ -261,21 +261,23 @@ $('tag-form').onsubmit = event => {
 };
 
 function renderPosts() {
-  const tags = [...new Set([...shelfChoices,...publicPosts.flatMap(post => post.tags || [])])];
+  const tags = [...new Set([...shelfChoices, ...publicPosts.flatMap(post => post.tags || [])])];
   if (filters.tag && !tags.includes(filters.tag)) tags.unshift(filters.tag);
   const select = tag => {
     $('find-tag').value = tag;
     $('find-form').requestSubmit();
   };
   if ($('articles').hasAttribute('data-react-list')) {
-    window.dispatchEvent(new CustomEvent('kobunlog:posts', { detail: {
-      posts: publicPosts.map(post => ({
-        id:post.id, title:post.title, author:post.author_name, date:formatJapaneseDate(post.published_at),
-        reactions:topReactions(post.reaction_counts, REACTIONS, 3)
-          .map(item=>({...item,count:formatCount(post.reaction_counts[item.id])})),
-      })),
-      tags, active:filters.tag || '', select, more:nextOffset === null ? null : () => loadPublicPosts(true),
-    }}));
+    window.dispatchEvent(new CustomEvent('kobunlog:posts', {
+      detail: {
+        posts: publicPosts.map(post => ({
+          id: post.id, title: post.title, author: post.author_name, date: formatJapaneseDate(post.published_at),
+          reactions: topReactions(post.reaction_counts, REACTIONS, 3)
+            .map(item => ({ ...item, count: formatCount(post.reaction_counts[item.id]) })),
+        })),
+        tags, active: filters.tag || '', select, more: nextOffset === null ? null : () => loadPublicPosts(true),
+      }
+    }));
     return;
   }
   const shelf = $('shelf-tags');
@@ -289,48 +291,48 @@ function renderPosts() {
   }
   $('articles').replaceChildren();
   for (const sample of publicPosts) {
-  const row = document.createElement('article');
-  row.className = 'article-row';
-  const link = document.createElement('a');
-  link.className = 'article-link';
-  link.href = '#read-' + sample.id;
-  const heading = document.createElement('h2');
-  heading.className = 'vertical';
-  listingTitle(heading, sample.title);
-  const excerpt = document.createElement('div');
-  excerpt.className = 'vertical excerpt prose';
-  renderContent(excerpt, sample.body, 100);
-  const more = document.createElement('span');
-  more.className = 'vertical read-more';
-  more.textContent = '続きを読む';
-  const titleGroup = document.createElement('div');
-  titleGroup.className = 'article-title';
-  const author = document.createElement('p');
-  author.className = 'author vertical';
-  author.textContent = sample.author_name;
-  const dates = document.createElement('p');
-  dates.className = 'article-dates vertical';
-  dates.textContent = formatJapaneseDate(sample.published_at);
-  titleGroup.append(heading, author, dates);
-  const counts = document.createElement('div');
-  counts.className = 'reaction-counts';
-  for (const item of topReactions(sample.reaction_counts, REACTIONS, 3)) {
-    const line = document.createElement('span'), image = document.createElement('img');
-    image.src = item.image; image.alt = item.label;
-    line.append(image, formatCount(sample.reaction_counts[item.id]));
-    counts.append(line);
+    const row = document.createElement('article');
+    row.className = 'article-row';
+    const link = document.createElement('a');
+    link.className = 'article-link';
+    link.href = '#read-' + sample.id;
+    const heading = document.createElement('h2');
+    heading.className = 'vertical';
+    listingTitle(heading, sample.title);
+    const excerpt = document.createElement('div');
+    excerpt.className = 'vertical excerpt prose';
+    renderContent(excerpt, sample.body, 100);
+    const more = document.createElement('span');
+    more.className = 'vertical read-more';
+    more.textContent = '続きを読む';
+    const titleGroup = document.createElement('div');
+    titleGroup.className = 'article-title';
+    const author = document.createElement('p');
+    author.className = 'author vertical';
+    author.textContent = sample.author_name;
+    const dates = document.createElement('p');
+    dates.className = 'article-dates vertical';
+    dates.textContent = formatJapaneseDate(sample.published_at);
+    titleGroup.append(heading, author, dates);
+    const counts = document.createElement('div');
+    counts.className = 'reaction-counts';
+    for (const item of topReactions(sample.reaction_counts, REACTIONS, 3)) {
+      const line = document.createElement('span'), image = document.createElement('img');
+      image.src = item.image; image.alt = item.label;
+      line.append(image, formatCount(sample.reaction_counts[item.id]));
+      counts.append(line);
+    }
+    if (counts.children.length) heading.before(counts);
+    link.append(titleGroup, excerpt, more);
+    row.append(link);
+    if (sample.tags?.length) {
+      const tags = document.createElement('div');
+      tags.className = 'tag-list';
+      renderTags(tags, sample.tags);
+      row.append(tags);
+    }
+    $('articles').append(row);
   }
-  if (counts.children.length) heading.before(counts);
-  link.append(titleGroup, excerpt, more);
-  row.append(link);
-  if (sample.tags?.length) {
-    const tags = document.createElement('div');
-    tags.className = 'tag-list';
-    renderTags(tags, sample.tags);
-    row.append(tags);
-  }
-  $('articles').append(row);
-}
   if (nextOffset !== null) {
     const more = document.createElement('button');
     more.textContent = '次の文へ';
@@ -344,7 +346,7 @@ let postsLoaded = false;
 let displayedPostId = null;
 function pageStatus(id, message, error = false) {
   const el = $(id);
-  if (!error && ['読み直したり。','文を消したり。','下書きを読み直したり。'].includes(message)) {
+  if (!error && ['読み直したり。', '文を消したり。', '下書きを読み直したり。'].includes(message)) {
     if (!el.closest('[hidden]')) notifyReader(message);
     message = '';
   }
@@ -364,22 +366,22 @@ async function loadPublicPosts(append = false) {
     const ids = bookmarks();
     const params = new URLSearchParams();
     if (authorAnchor) params.set('authorOf', authorAnchor);
-    else if (filters.saved) params.set('ids', ids.slice(offset,offset+40).join(','));
+    else if (filters.saved) params.set('ids', ids.slice(offset, offset + 40).join(','));
     else {
       if (filters.q) params.set('q', filters.q);
       if (filters.tag) params.set('tag', filters.tag);
       if (offset) params.set('offset', offset);
     }
-    const result = filters.saved && !ids.length ? {posts:[]} :
+    const result = filters.saved && !ids.length ? { posts: [] } :
       await cloudRequest('/api/posts' + (params.size ? '?' + params : ''));
     if (version !== postsVersion) return;
     $('list-heading').textContent = authorAnchor ? (result.posts[0]?.author_name || '作者') + 'の文' : '文ども';
-    if (active) $('list-heading').textContent = filters.saved ? '栞の文' : [filters.q,filters.tag].filter(Boolean).join('・');
-    nextOffset = filters.saved ? (ids.length > offset+40 ? offset+40 : null) : result.next ?? null;
+    if (active) $('list-heading').textContent = filters.saved ? '栞の文' : [filters.q, filters.tag].filter(Boolean).join('・');
+    nextOffset = filters.saved ? (ids.length > offset + 40 ? offset + 40 : null) : result.next ?? null;
     const oldLeft = $('articles').scrollLeft;
-    publicPosts = offset ? [...new Map([...publicPosts,...result.posts].map(post=>[post.id,post])).values()] : result.posts;
+    publicPosts = offset ? [...new Map([...publicPosts, ...result.posts].map(post => [post.id, post])).values()] : result.posts;
     postsLoaded = true;
-    if (!active && !authorAnchor) shelfChoices = [...new Set(publicPosts.flatMap(post=>post.tags || []))];
+    if (!active && !authorAnchor) shelfChoices = [...new Set(publicPosts.flatMap(post => post.tags || []))];
     renderPosts();
     $('articles').scrollLeft = oldLeft;
     $('empty-posts').textContent = filters.saved ? '読める栞なし' : active ? '該当なし' : '掲げし文、いまだなし。';
@@ -390,9 +392,9 @@ async function loadPublicPosts(append = false) {
 }
 $('posts-refresh').addEventListener('click', async () => {
   if ($('posts-refresh').disabled) return;
-  $('posts-refresh').disabled = true; $('posts-refresh').setAttribute('aria-busy','true');
+  $('posts-refresh').disabled = true; $('posts-refresh').setAttribute('aria-busy', 'true');
   try { const id = /^#read-([a-f0-9-]{36})$/i.exec(location.hash)?.[1]; await (id ? loadPost(id) : loadPublicPosts()); }
-  finally { $('posts-refresh').disabled = false; $('posts-refresh').setAttribute('aria-busy','false'); }
+  finally { $('posts-refresh').disabled = false; $('posts-refresh').setAttribute('aria-busy', 'false'); }
 });
 async function loadPost(id) {
   const version = ++readingVersion;
@@ -480,7 +482,7 @@ function renderReactions() {
   $('reaction-refresh').hidden = !displayedPostId || reactionLoaded || reactionBusy;
   const container = $('reaction-buttons'), items = REACTIONS;
   if (container.children.length !== items.length ||
-      items.some((item, i) => container.children[i].dataset.reactionId !== item.id)) {
+    items.some((item, i) => container.children[i].dataset.reactionId !== item.id)) {
     container.replaceChildren(...items.map(reactionButton));
   }
   items.forEach((item, i) => {
@@ -521,7 +523,7 @@ async function setReaction(reactionId) {
   const active = !reactionState.selected.includes(reactionId);
   reactionBusy = true; renderReactions(); reactionMessage('');
   try {
-    const data = await cloudRequest('/api/reactions', {method:'POST',body:JSON.stringify({postId:id,reactionId,active})});
+    const data = await cloudRequest('/api/reactions', { method: 'POST', body: JSON.stringify({ postId: id, reactionId, active }) });
     if (currentUser?.id !== owner) return;
     if (!validReactions(data)) throw new Error('invalid-response');
     const post = publicPosts.find(item => item.id === id);
@@ -536,8 +538,8 @@ async function setReaction(reactionId) {
     reactionLoaded = true;
     const feedback = active ? '心を留めたり。' : '心を取り消したり。';
     reactionMessage(''); notifyReader(feedback);
-    const count = Object.values(data.counts).reduce((sum,value)=>sum+value,0);
-    for (const draft of [...draftStore.drafts]) if (draft.publishedPostId === id) persistDraft({...draft,reactionTotal:count});
+    const count = Object.values(data.counts).reduce((sum, value) => sum + value, 0);
+    for (const draft of [...draftStore.drafts]) if (draft.publishedPostId === id) persistDraft({ ...draft, reactionTotal: count });
     renderDrafts(); renderDraftDetails();
   } catch { if (version === reactionVersion) reactionMessage('心を留め得ず。読み直すべし。'); }
   finally { if (version === reactionVersion) { reactionBusy = false; renderReactions(); } }
@@ -632,12 +634,12 @@ function discardDrafts(ids, key = storageKey) {
     const marker = deletionKey(id, key);
     deletedOnDevice.add(marker);
     editingPositions.delete(id);
-    try { localStorage.setItem(marker, '1'); } catch {}
+    try { localStorage.setItem(marker, '1'); } catch { }
   }
   try {
     const latest = readDraftStore(localStorage.getItem(key));
     if (latest) localStorage.setItem(key, JSON.stringify(excludeDeletedDrafts(latest, key)));
-  } catch {}
+  } catch { }
   if (key !== storageKey) return;
   const cached = draftStore.drafts.find(draft => draft.id === activeDraftId);
   draftStore = excludeDeletedDrafts(draftStore);
@@ -715,7 +717,7 @@ function deviceDraft(pending) {
 function sameDraftText(a, b) { return a.title === b.title && a.body === b.body && JSON.stringify(a.tags || []) === JSON.stringify(b.tags || []); }
 function describeBlankDraft(value) {
   if (!value || !Number.isFinite(Date.parse(value))) return '白紙。書き始めし刻の記録なし。';
-  const time = new Intl.DateTimeFormat('ja-JP', {timeZone:'Asia/Tokyo', hour:'numeric', minute:'numeric', second:'numeric', hourCycle:'h23'})
+  const time = new Intl.DateTimeFormat('ja-JP', { timeZone: 'Asia/Tokyo', hour: 'numeric', minute: 'numeric', second: 'numeric', hourCycle: 'h23' })
     .formatToParts(new Date(value));
   const number = type => formatCount(Number(time.find(part => part.type === type).value));
   return '白紙。書き始めし刻　' + formatJapaneseDate(value) + '　' + number('hour') + '時' + number('minute') + '分' + number('second') + '秒';
@@ -738,8 +740,10 @@ async function refreshDeleteConfirmation(pending, notice = '') {
     if (deletion !== pending || currentUser?.id !== pending.owner) return;
     const local = deviceDraft(pending);
     if (snapshot.scope === 'missing' && !local.cloudRevision) {
-      snapshot = { scope: 'local', title: local.title, revision: 0,
-        excerpt: Array.from(local.body.trim()).slice(0, 40).join(''), createdAt: local.createdAt };
+      snapshot = {
+        scope: 'local', title: local.title, revision: 0,
+        excerpt: Array.from(local.body.trim()).slice(0, 40).join(''), createdAt: local.createdAt
+      };
     }
     if (snapshot.scope === 'deleted') {
       closeDeleteDialog();
@@ -774,7 +778,7 @@ $('delete-cancel').addEventListener('click', closeDeleteDialog);
 $('delete-confirm').addEventListener('click', async () => {
   const pending = deletion;
   if (!pending?.snapshot || pending.busy || currentUser?.id !== pending.owner) return;
-  const {scope, revision} = pending.snapshot;
+  const { scope, revision } = pending.snapshot;
   pending.busy = true;
   $('delete-cancel').disabled = $('delete-confirm').disabled = true;
   $('delete-status').textContent = '消しつつ…';
@@ -796,7 +800,7 @@ $('delete-confirm').addEventListener('click', async () => {
       $('new-draft').focus();
     }
   } catch (error) {
-    if (['deletion-revision-changed','deletion-scope-changed','draft-not-found'].includes(error.message)) {
+    if (['deletion-revision-changed', 'deletion-scope-changed', 'draft-not-found'].includes(error.message)) {
       pending.busy = false;
       $('delete-cancel').disabled = false;
       $('delete-cancel').focus();
@@ -860,7 +864,7 @@ function loadDraft(draft) {
   activeDraftId = draft.id;
   editingRevision = draft.cloudRevision || 0;
   $('tag-form').hidden = true;
-  $('tag-open').setAttribute('aria-expanded','false');
+  $('tag-open').setAttribute('aria-expanded', 'false');
   setTags(draft.tags);
   syncSaveButton();
   title.value = draft.title;
@@ -948,11 +952,11 @@ body.addEventListener('keydown', (event) => {
     moveHistory(key === 'y' || event.shiftKey ? 1 : -1);
     return;
   }
-  const command = !event.shiftKey && ({b:'strong',i:'emphasis','`':'code'})[key];
+  const command = !event.shiftKey && ({ b: 'strong', i: 'emphasis', '`': 'code' })[key];
   if (command) { event.preventDefault(); formatSelection(command); }
 });
 for (const button of document.querySelectorAll('[data-format]')) {
-  const shortcut = {strong:'B',emphasis:'I',code:'`'}[button.dataset.format];
+  const shortcut = { strong: 'B', emphasis: 'I', code: '`' }[button.dataset.format];
   if (shortcut) {
     button.setAttribute('aria-label', button.textContent);
     button.title = 'Ctrl / ⌘ + ' + shortcut;
@@ -1104,7 +1108,7 @@ body.addEventListener('scroll', () => {
 });
 body.addEventListener('compositionend', refreshParallel);
 
-window.addEventListener('kobunlog:list-ready',renderPosts);
+window.addEventListener('kobunlog:list-ready', renderPosts);
 
 function closePreview(focus = true, locateIssue = false) {
   $('preview-panel').hidden = !sheet.classList.contains('parallel');
@@ -1223,10 +1227,12 @@ async function cloudRequest(path, options = {}) {
 }
 function cloudMessage(error) { return cloudErrors[error.message] || cloudErrors['connection-error']; }
 function localSnapshot() {
-  const cached = draftStore.drafts.find(item=>item.id===activeDraftId);
-  const same = cached && sameDraftText(cached, {title:title.value,body:body.value,tags:draftTags});
-  return { ...cached, id: activeDraftId, title: title.value, body: body.value, tags:draftTags,
-    updatedAt: same ? cached.updatedAt : new Date().toISOString(), cloudRevision: editingRevision };
+  const cached = draftStore.drafts.find(item => item.id === activeDraftId);
+  const same = cached && sameDraftText(cached, { title: title.value, body: body.value, tags: draftTags });
+  return {
+    ...cached, id: activeDraftId, title: title.value, body: body.value, tags: draftTags,
+    updatedAt: same ? cached.updatedAt : new Date().toISOString(), cloudRevision: editingRevision
+  };
 }
 async function fetchCloudDrafts() {
   const requestedUser = currentUser?.id;
@@ -1247,13 +1253,13 @@ async function fetchCloudDrafts() {
     if (advanced && !same && (cached.localBackup || !cached.cloudRevision)) {
       // Preserve a diverged local copy without rebasing it onto another device's revision.
       merged = upsertDraft(merged, {
-        id: crypto.randomUUID(), title: cached.title, body: cached.body, tags:cached.tags, updatedAt: cached.updatedAt,
+        id: crypto.randomUUID(), title: cached.title, body: cached.body, tags: cached.tags, updatedAt: cached.updatedAt,
         createdAt: cached.createdAt || cached.updatedAt, localBackup: true, cloudRevision: 0,
       });
       pageStatus('drafts-status', '別の所にて改まりたり。手もとの控へは別の文に残せり。');
     }
     if (!cached || same || advanced) merged = upsertDraft(merged, {
-      id: remote.id, title: remote.title, body: remote.body, tags:remote.tags,
+      id: remote.id, title: remote.title, body: remote.body, tags: remote.tags,
       updatedAt: remote.updated_at, cloudRevision: remote.revision,
       createdAt: remote.created_at || cached?.createdAt || null, reactionTotal: remote.reaction_total ?? null, publishedPostId: remote.post_id || null,
     });
@@ -1357,13 +1363,13 @@ function openAuth(message = '') {
 }
 $('auth-refresh').addEventListener('click', async () => {
   if (authBusy) return;
-  authBusy = true; $('auth-refresh').disabled = true; $('auth-refresh').setAttribute('aria-busy','true'); authStatus('読み直しつつ…');
+  authBusy = true; $('auth-refresh').disabled = true; $('auth-refresh').setAttribute('aria-busy', 'true'); authStatus('読み直しつつ…');
   try {
     const result = await cloudRequest('/api/auth');
-    if (result.user) { await changeUser(result.user,false); authBusy = false; closeAuth(); }
+    if (result.user) { await changeUser(result.user, false); authBusy = false; closeAuth(); }
     else authStatus('入り口を読み直したり。', 'saved');
-  } catch(error) { authStatus(cloudMessage(error),'error'); }
-  finally { authBusy = false; $('auth-refresh').disabled = false; $('auth-refresh').setAttribute('aria-busy','false'); }
+  } catch (error) { authStatus(cloudMessage(error), 'error'); }
+  finally { authBusy = false; $('auth-refresh').disabled = false; $('auth-refresh').setAttribute('aria-busy', 'false'); }
 });
 $('auth-open').addEventListener('click', () => openAuth());
 function closeAuth() {
@@ -1404,9 +1410,11 @@ async function authenticate() {
       const capability = await cloudRequest('/api/auth');
       if (!capability.supportsJapaneseNames) throw new Error('profiles-unavailable');
     }
-    const result = await cloudRequest('/api/auth', { method: 'POST', body: JSON.stringify({
-      action, email, password: $('auth-password').value, ...(profile ? { displayName: profile.displayName } : {}),
-    }) });
+    const result = await cloudRequest('/api/auth', {
+      method: 'POST', body: JSON.stringify({
+        action, email, password: $('auth-password').value, ...(profile ? { displayName: profile.displayName } : {}),
+      })
+    });
     if (result.confirmationRequired) {
       $('auth-password').value = '';
       updatePasswordChecks();
@@ -1456,7 +1464,7 @@ $('auth-logout').addEventListener('click', async () => {
   }
   finally { $('auth-logout').disabled = false; $('auth-logout').textContent = '出づ'; }
 });
-for (const id of ['auth-name','auth-email','auth-password','account-name','account-email','account-password']) {
+for (const id of ['auth-name', 'auth-email', 'auth-password', 'account-name', 'account-email', 'account-password']) {
   $(id).addEventListener('paste', event => {
     if (/[\r\n]/u.test(event.clipboardData?.getData('text') || '')) {
       event.preventDefault();
@@ -1490,17 +1498,17 @@ async function accountAction(action, values = {}) {
   if (accountBusy) return null;
   accountBusy = true;
   for (const node of $('account-window').querySelectorAll('button,textarea,input')) node.disabled = true;
-  $('account-window').setAttribute('aria-busy','true');
+  $('account-window').setAttribute('aria-busy', 'true');
   accountStatus('確かめつつ…');
-  try { return await cloudRequest('/api/account',{method:'POST',body:JSON.stringify({action,...values})}); }
-  catch(error) {
-    if (['code-required','password-change-failed'].includes(error.message)) passwordStage('start');
-    accountStatus(cloudMessage(error),'error'); return null;
+  try { return await cloudRequest('/api/account', { method: 'POST', body: JSON.stringify({ action, ...values }) }); }
+  catch (error) {
+    if (['code-required', 'password-change-failed'].includes(error.message)) passwordStage('start');
+    accountStatus(cloudMessage(error), 'error'); return null;
   } finally {
     accountBusy = false;
     for (const node of $('account-window').querySelectorAll('button,textarea,input')) node.disabled = false;
     syncPasswordAvailability();
-    $('account-window').setAttribute('aria-busy','false');
+    $('account-window').setAttribute('aria-busy', 'false');
   }
 }
 let accountReturn = '#list';
@@ -1617,37 +1625,37 @@ for (const menu of [$('account-menu'), $('header-tools')]) {
     }
   });
 }
-$('account-rename').addEventListener('click',async()=>{
+$('account-rename').addEventListener('click', async () => {
   const displayName = $('account-name').value;
-  if (!displayNameInput(displayName)) {accountStatus('名は漢字・ひらがな・かたかなにて、一つより三十までとす。同じ名もよし。','error');return;}
-  const result=await accountAction('rename',{displayName});
-  if(result){accountReadVersion++;currentUser=result.user;showAccountField();renderDrafts();loadPublicPosts();accountStatus('名を改めたり。','saved');}
+  if (!displayNameInput(displayName)) { accountStatus('名は漢字・ひらがな・かたかなにて、一つより三十までとす。同じ名もよし。', 'error'); return; }
+  const result = await accountAction('rename', { displayName });
+  if (result) { accountReadVersion++; currentUser = result.user; showAccountField(); renderDrafts(); loadPublicPosts(); accountStatus('名を改めたり。', 'saved'); }
 });
-$('account-email-save').addEventListener('click',async()=>{
-  const email=emailInput($('account-email').value);
-  if(!email){accountStatus('宛てには半角の英字・数字と @ . + などのしるしを記すべし。','error');return;}
-  const result=await accountAction('email',{email});
-  if(result) { showAccountField(); accountStatus('確かめの便りを送りたり。届きし便りより確かむべし。確かめ終ふるまでは、元の宛てを用ゐる。','saved'); }
+$('account-email-save').addEventListener('click', async () => {
+  const email = emailInput($('account-email').value);
+  if (!email) { accountStatus('宛てには半角の英字・数字と @ . + などのしるしを記すべし。', 'error'); return; }
+  const result = await accountAction('email', { email });
+  if (result) { showAccountField(); accountStatus('確かめの便りを送りたり。届きし便りより確かむべし。確かめ終ふるまでは、元の宛てを用ゐる。', 'saved'); }
 });
-$('account-password-action').addEventListener('click',async()=>{
-  if(passwordPhase!=='new'){
+$('account-password-action').addEventListener('click', async () => {
+  if (passwordPhase !== 'new') {
     const result = await accountAction('password-link');
-    if(result){passwordStage('waiting');accountStatus('確かめの便りを送りたり。同じブラウザにて便りの道しるべを開くべし。','saved');}
+    if (result) { passwordStage('waiting'); accountStatus('確かめの便りを送りたり。同じブラウザにて便りの道しるべを開くべし。', 'saved'); }
     return;
   }
-  const password=$('account-password').value;
-  if(!Object.values(passwordRequirements(password)).every(Boolean)){accountStatus('合ひことばは半角の英字・数字のみ。八つ以上とし、よその国の字と数を交ふべし。','error');return;}
-  const result=await accountAction('password',{password});
-  if(result){showAccountField();accountStatus('合ひことばを改めたり。','saved');}
+  const password = $('account-password').value;
+  if (!Object.values(passwordRequirements(password)).every(Boolean)) { accountStatus('合ひことばは半角の英字・数字のみ。八つ以上とし、よその国の字と数を交ふべし。', 'error'); return; }
+  const result = await accountAction('password', { password });
+  if (result) { showAccountField(); accountStatus('合ひことばを改めたり。', 'saved'); }
 });
 async function completePasswordLink() {
   const url = new URL(location.href);
-  if(url.searchParams.get('recovery')!=='1') return;
+  if (url.searchParams.get('recovery') !== '1') return;
   const code = url.searchParams.get('code');
   // Remove one-time codes before any subsequent navigation or message.
-  window.history.replaceState(null,'',url.pathname + '#write');
+  window.history.replaceState(null, '', url.pathname + '#write');
   route(false);
-  if(!currentUser){openAuth('先に入り直し、確かめの便りを送り直すべし。');return;}
+  if (!currentUser) { openAuth('先に入り直し、確かめの便りを送り直すべし。'); return; }
   accountReturn = '#write';
   window.history.replaceState(null, '', '/#account');
   await openAccount();
@@ -1655,27 +1663,27 @@ async function completePasswordLink() {
   if (accountPage.hidden) return;
   $('account-refresh').hidden = true;
   showAccountField('password');
-  if(!code){accountStatus(cloudErrors['invalid-link'],'error');return;}
-  const result = await accountAction('password-verify',{code});
-  if(result){passwordStage('new');accountStatus('便りを確かめたり。五分のうちに新たな合ひことばを記すべし。','saved');$('account-password').focus();}
+  if (!code) { accountStatus(cloudErrors['invalid-link'], 'error'); return; }
+  const result = await accountAction('password-verify', { code });
+  if (result) { passwordStage('new'); accountStatus('便りを確かめたり。五分のうちに新たな合ひことばを記すべし。', 'saved'); $('account-password').focus(); }
 }
-$('account-password-toggle').addEventListener('click',()=>{const show=$('account-password').type==='password';$('account-password').type=show?'text':'password';$('account-password-toggle').textContent=show?'隠す':'見る';});
+$('account-password-toggle').addEventListener('click', () => { const show = $('account-password').type === 'password'; $('account-password').type = show ? 'text' : 'password'; $('account-password-toggle').textContent = show ? '隠す' : '見る'; });
 
 $('cloud-refresh').addEventListener('click', async () => {
   const requestedUser = currentUser?.id;
   $('cloud-refresh').disabled = true;
-  $('cloud-refresh').setAttribute('aria-busy','true');
+  $('cloud-refresh').setAttribute('aria-busy', 'true');
   $('drafts-status').textContent = '下書きを読み直しつつ…';
   try {
     if (currentUser) {
       if (await fetchCloudDrafts() && $('drafts-status').textContent === '下書きを読み直しつつ…') {
-        pageStatus('drafts-status','下書きを読み直したり。');
+        pageStatus('drafts-status', '下書きを読み直したり。');
       }
     }
-    else { const restored = readDraftStore(localStorage.getItem(storageKey) || JSON.stringify(draftStore)); if (!restored) throw new Error('storage-unavailable'); draftStore = restored; renderDrafts(); pageStatus('drafts-status','下書きを読み直したり。'); }
+    else { const restored = readDraftStore(localStorage.getItem(storageKey) || JSON.stringify(draftStore)); if (!restored) throw new Error('storage-unavailable'); draftStore = restored; renderDrafts(); pageStatus('drafts-status', '下書きを読み直したり。'); }
   }
   catch (error) { if (currentUser?.id === requestedUser) $('drafts-status').textContent = cloudMessage(error); }
-  finally { $('cloud-refresh').disabled = false; $('cloud-refresh').setAttribute('aria-busy','false'); }
+  finally { $('cloud-refresh').disabled = false; $('cloud-refresh').setAttribute('aria-busy', 'false'); }
 });
 function syncSaveButton() {
   const saving = pendingSaves.has(activeDraftId);
@@ -1709,16 +1717,18 @@ async function saveCloudDraft() {
   status('下書きを留め中。', 'saving');
   const task = (async () => {
     try {
-      const result = await cloudRequest('/api/drafts', { method: 'POST', body: JSON.stringify({
-        id: snapshot.id, title: snapshot.title, body: snapshot.body, tags:snapshot.tags, expectedRevision: snapshot.cloudRevision,
-      }) });
+      const result = await cloudRequest('/api/drafts', {
+        method: 'POST', body: JSON.stringify({
+          id: snapshot.id, title: snapshot.title, body: snapshot.body, tags: snapshot.tags, expectedRevision: snapshot.cloudRevision,
+        })
+      });
       const inEditor = activeDraftId === snapshot.id;
       // Always advance the base revision; preserve text typed during the save.
       const current = draftStore.drafts.find((item) => item.id === snapshot.id) || snapshot;
       if (inEditor) editingRevision = result.draft.revision;
       const latest = inEditor ? localSnapshot() : current;
       const unchanged = sameDraftText(latest, snapshot);
-      persistDraft({ ...latest, localBackup: !unchanged, cloudRevision: result.draft.revision, createdAt: result.draft.created_at || latest.createdAt || null, ...(unchanged ? {updatedAt:result.draft.updated_at || latest.updatedAt} : {}) });
+      persistDraft({ ...latest, localBackup: !unchanged, cloudRevision: result.draft.revision, createdAt: result.draft.created_at || latest.createdAt || null, ...(unchanged ? { updatedAt: result.draft.updated_at || latest.updatedAt } : {}) });
       renderDraftDetails();
       if (unchanged && inEditor) {
         hasUnsavedChanges = false;
@@ -1762,10 +1772,10 @@ async function restoreAssessment(draft) {
   const version = assessmentVersion;
   try {
     const result = await cloudRequest('/api/assessment', {
-      method:'POST', body:JSON.stringify({draftId:draft.id,revision:draft.cloudRevision,cachedOnly:true}),
+      method: 'POST', body: JSON.stringify({ draftId: draft.id, revision: draft.cloudRevision, cachedOnly: true }),
     });
     if (version !== assessmentVersion || activeDraftId !== draft.id || assessmentBusy ||
-        draft.title !== title.value || draft.body !== body.value) return;
+      draft.title !== title.value || draft.body !== body.value) return;
     rememberAssessment(draft, result);
     if (!approvedArticle) showReview(assessmentHighlights(result.passages), false);
     else checkStatus(result.exemption ? '歌のみ・投稿可' : '投稿可', 'saved');
@@ -1847,21 +1857,21 @@ function moveHighlight(field) {
 function syncHighlights() {
   for (const field of [title, body]) {
     const layer = $(field.id + '-highlights');
-    const ranges = mergeIssueRanges(field.value, highlightIssues.filter(issue=>issue.field===field.id));
+    const ranges = mergeIssueRanges(field.value, highlightIssues.filter(issue => issue.field === field.id));
     layer.replaceChildren(); layer.hidden = ranges.length === 0;
     if (!ranges.length) continue;
     const text = document.createElement('div'); text.className = 'highlight-text';
     const computed = getComputedStyle(field);
-    for (const key of ['fontFamily','fontSize','fontWeight','fontStyle','fontSynthesis','fontStretch','fontKerning','fontFeatureSettings','letterSpacing','lineHeight','writingMode','textOrientation','direction','textTransform','paddingTop','paddingRight','paddingBottom','paddingLeft','tabSize','wordBreak','overflowWrap','whiteSpace']) text.style[key] = computed[key];
-    for (const key of ['lineBreak','textIndent','fontVariant','fontVariationSettings','wordSpacing','textRendering','textSpacingTrim','textAutospace']) text.style[key] = computed[key];
+    for (const key of ['fontFamily', 'fontSize', 'fontWeight', 'fontStyle', 'fontSynthesis', 'fontStretch', 'fontKerning', 'fontFeatureSettings', 'letterSpacing', 'lineHeight', 'writingMode', 'textOrientation', 'direction', 'textTransform', 'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft', 'tabSize', 'wordBreak', 'overflowWrap', 'whiteSpace']) text.style[key] = computed[key];
+    for (const key of ['lineBreak', 'textIndent', 'fontVariant', 'fontVariationSettings', 'wordSpacing', 'textRendering', 'textSpacingTrim', 'textAutospace']) text.style[key] = computed[key];
     layer.style.left = field.clientLeft + 'px';
     layer.style.top = field.clientTop + 'px';
     layer.style.width = text.style.width = field.clientWidth + 'px';
     layer.style.height = text.style.height = field.clientHeight + 'px';
     let position = 0;
-    for (const {start,end} of ranges) {
-      text.append(document.createTextNode(field.value.slice(position,start)));
-      const mark = document.createElement('mark'); mark.textContent = field.value.slice(start,end); text.append(mark); position = end;
+    for (const { start, end } of ranges) {
+      text.append(document.createTextNode(field.value.slice(position, start)));
+      const mark = document.createElement('mark'); mark.textContent = field.value.slice(start, end); text.append(mark); position = end;
     }
     text.append(document.createTextNode(field.value.slice(position)));
     if (field.value.endsWith('\n')) text.append(document.createTextNode('\u200b'));
@@ -1915,7 +1925,7 @@ async function checkArticle(publish = false) {
     checkedArticle.title === title.value && checkedArticle.body === body.value;
   const stored = draftStore.drafts.find(draft => draft.id === activeDraftId);
   const canSkipSave = editingRevision > 0 && stored?.cloudRevision === editingRevision &&
-    !stored.localBackup && !hasUnsavedChanges && !pendingSaves.has(activeDraftId) && sameDraftText(stored,localSnapshot());
+    !stored.localBackup && !hasUnsavedChanges && !pendingSaves.has(activeDraftId) && sameDraftText(stored, localSnapshot());
   publicationBusy = publish;
   lockPublication(publish);
   $('publish').disabled = publish;
@@ -1932,7 +1942,7 @@ async function checkArticle(publish = false) {
   setCheckBusy(true);
   let saved;
   try {
-    saved = canSkipSave ? {revision:editingRevision} : await saveCloudDraft();
+    saved = canSkipSave ? { revision: editingRevision } : await saveCloudDraft();
     if (version !== assessmentVersion || activeDraftId !== article.id) return;
     if (!saved) {
       checkStatus('下書きの留めを確かむべし。文は未確認なり。', 'error');
@@ -2006,7 +2016,7 @@ const guidePages = [
   ['文をひらく', '「書く」より「わが文」を開くべし。「新しく書く」は白紙より始む。下書きは「書きつづく」、掲げし文は「改む」より開くべし。'],
   ['文を探す', '題・文のことば・作者の名を記し、辞書の絵を押すべし。公開札を選べば、同じ札の文をたどれる。'],
   ['栞と共有', '文を読みつつ「栞」を押せば、この端末に印を残す。名を替へても印は残る。「共有」は文のありかを人に伝ふるものなり。'],
-  ['公開札', '「公開札」にて「タグを追加」を押し、八枚まで付けられる。文を掲ぐれば人に見ゆ。「下書きの分類」は己のみ見るものなり。'],
+  ['公開札', '「公開札」にて「札を追加」を押し、八枚まで付けられる。文を掲ぐれば人に見ゆ。「下書きの分類」は己のみ見るものなり。'],
   ['下書きの分類', '「わが文」より「下書きの分類」を開き、「分類を作る」にて名を付け、文を選びて留むべし。'],
   ['筆に集中す', '用紙の縁の「筆に集中す」にて用紙のみを広げ、「元に戻る」にて戻る。広き画面にては「並べて見る」にて書きつつ見返すべし。'],
   ['古文の確かめ', '「投稿可」なら題と文を改めぬ限り確かめ直さず。見直すところあらば「初めへ」「次へ」にて印をたどるべし。掲げし文は「掲げ直す」まで改まらず。'],
@@ -2061,7 +2071,7 @@ function route(focus = true) {
       return;
     }
     if (hash !== '#categories' && ($('cat-form').getAttribute('aria-busy') === 'true' ||
-        (categoryChanged() && !allowDiscard(() => { location.hash = hash; })))) {
+      (categoryChanged() && !allowDiscard(() => { location.hash = hash; })))) {
       window.history.replaceState(null, '', '/admin/categories');
       return;
     }
@@ -2153,8 +2163,8 @@ function route(focus = true) {
     body.scrollLeft = saved.bodyLeft;
   }
   $('read-view').hidden = !match;
-  if (requestedId && !sessionRestored) { pageStatus('drafts-status','名を確かめつつ…'); $('empty-drafts').hidden = true; }
-  else if ($('drafts-status').textContent === '名を確かめつつ…') pageStatus('drafts-status','');
+  if (requestedId && !sessionRestored) { pageStatus('drafts-status', '名を確かめつつ…'); $('empty-drafts').hidden = true; }
+  else if ($('drafts-status').textContent === '名を確かめつつ…') pageStatus('drafts-status', '');
   if (match) {
     loadPost(match[1]);
     $('reading').scrollLeft = 0;

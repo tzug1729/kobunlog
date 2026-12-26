@@ -16,7 +16,7 @@ create table if not exists public.kobunlog_posts (
   source_draft uuid not null unique references public.kobunlog_drafts(id),
   owner_id uuid not null references auth.users(id) on delete cascade,
   title text not null check (char_length(title) between 1 and 160),
-  body text not null check (char_length(body) between 1 and 5000),
+  body text not null check (char_length(body) between 1 and 20000),
   author_name text not null, author_handle text not null,
   published_at timestamptz not null default now(), updated_at timestamptz not null default now()
 );
