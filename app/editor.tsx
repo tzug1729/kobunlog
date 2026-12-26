@@ -1,8 +1,18 @@
+'use client';
+import { useCommands, useScreen } from './application';
+import { TagItems, PreviewBody, PreviewIssues } from './reading-content';
 export default function Editor() {
+  const screen = useScreen();
+  const commands = useCommands();
   return (
     <>
       {' '}
-      <section id="write-view" className="workspace" aria-labelledby="write-heading" hidden>
+      <section
+        id="write-view"
+        className="workspace"
+        aria-labelledby="write-heading"
+        hidden={screen !== 'write'}
+      >
         <aside className="tools editor-tools" aria-label="この文の道具">
           <h1 id="write-heading" className="sr-only">
             書く
@@ -10,24 +20,25 @@ export default function Editor() {
           <div id="deleted-editor" hidden>
             <p className="page-status" id="deleted-editor-status" role="status"></p>
             <div className="action-group">
-              <button id="copy-deleted" type="button">
+              <button id="copy-deleted" onClick={commands['copy-deleted']} type="button">
                 書きかけを写す
               </button>
-              <button id="close-deleted" type="button">
+              <button id="close-deleted" onClick={commands['close-deleted']} type="button">
                 控へを閉づ
               </button>
             </div>
           </div>
           <div id="editor-options">
             <div className="action-group" role="group" aria-label="人に示す前の確かめ">
-              <button id="preview-open" type="button">
+              <button id="preview-open" onClick={commands['preview-open']} type="button">
                 見返す
               </button>
-              <button id="preview-close" type="button" hidden>
+              <button id="preview-close" onClick={commands['preview-close']} type="button" hidden>
                 筆に戻る
               </button>
               <button
                 id="assessment-open"
+                onClick={commands['assessment-open']}
                 type="button"
                 title="文より今のことばと仕組みの文を除き、Jevにて確かむ"
               >
@@ -35,7 +46,13 @@ export default function Editor() {
               </button>
             </div>
           </div>
-          <button id="tag-open" type="button" aria-controls="tag-form" aria-expanded="false">
+          <button
+            id="tag-open"
+            onClick={commands['tag-open']}
+            type="button"
+            aria-controls="tag-window"
+            aria-haspopup="dialog"
+          >
             公開札
           </button>
 
@@ -43,7 +60,7 @@ export default function Editor() {
             <a id="public-version" className="vertical" hidden>
               掲げし文を読む
             </a>
-            <button id="edit-delete" type="button">
+            <button id="edit-delete" onClick={commands['edit-delete']} type="button">
               文を消す
             </button>
           </div>
@@ -64,61 +81,76 @@ export default function Editor() {
                   aria-label="文を留むるわざ"
                 >
                   <a id="write-back" className="vertical" href="#write">
-                    わが文へ
+                    文の管理へ
                   </a>
-                  <button id="publish" className="primary" type="button">
+                  <button
+                    id="publish"
+                    onClick={commands['publish']}
+                    className="primary"
+                    type="button"
+                  >
                     文を掲ぐ
                   </button>
-                  <button id="save" type="button">
+                  <button id="save" onClick={commands['save']} type="button">
                     下書きを留む
                   </button>
                 </div>
                 <div id="format-strip">
                   <div className="sheet-modes">
-                    <button id="focus-mode" type="button" aria-pressed="false">
+                    <button
+                      id="focus-mode"
+                      onClick={commands['focus-mode']}
+                      type="button"
+                      aria-pressed="false"
+                    >
                       筆に集中す
                     </button>
-                    <button id="parallel-mode" type="button" aria-pressed="false">
+                    <button
+                      id="parallel-mode"
+                      onClick={commands['parallel-mode']}
+                      type="button"
+                      aria-pressed="false"
+                    >
                       並べて見る
                     </button>
                   </div>
                   <div id="format-note" role="status"></div>
                   <fieldset id="format-toolbar" aria-label="本文の道具">
-                    <button type="button" data-format="poem">
+                    <button type="button" onClick={commands.format} data-format="poem">
                       歌を添ふ
                     </button>
-                    <button type="button" data-format="modern">
+                    <button type="button" onClick={commands.format} data-format="modern">
                       今の語を囲む
                     </button>
 
                     <div id="format-inline" role="group" aria-label="選びし文字">
-                      <button type="button" data-format="strong">
+                      <button type="button" onClick={commands.format} data-format="strong">
                         太くす
                       </button>
-                      <button type="button" data-format="emphasis">
+                      <button type="button" onClick={commands.format} data-format="emphasis">
                         かたぶく
                       </button>
-                      <button type="button" data-format="code">
+                      <button type="button" onClick={commands.format} data-format="code">
                         仕組みを囲む
                       </button>
                     </div>
                     <div id="format-lines" role="group" aria-label="行ごとに">
-                      <button type="button" data-format="heading">
+                      <button type="button" onClick={commands.format} data-format="heading">
                         見出し
                       </button>
-                      <button type="button" data-format="quote">
+                      <button type="button" onClick={commands.format} data-format="quote">
                         文を引く
                       </button>
-                      <button type="button" data-format="list">
+                      <button type="button" onClick={commands.format} data-format="list">
                         箇条に記す
                       </button>
                     </div>
                   </fieldset>
                   <div id="history-tools">
-                    <button type="button" id="undo">
+                    <button type="button" id="undo" onClick={commands['undo']}>
                       もとに返す
                     </button>
-                    <button type="button" id="redo">
+                    <button type="button" id="redo" onClick={commands['redo']}>
                       やり直す
                     </button>
                   </div>
@@ -126,22 +158,24 @@ export default function Editor() {
               </div>
             </div>
           </div>
-          <form id="tag-form" hidden>
-            <textarea
-              id="tag-input"
-              aria-label="札の名"
-              aria-describedby="tag-error"
-              rows={1}
-            ></textarea>
-            <button id="tag-add" type="submit" className="primary">
-              札を添ふ
-            </button>
-            <div id="tag-items" role="group" aria-label="公開札"></div>
-            <button type="button" id="tag-close">
-              閉づ
-            </button>
-            <p id="tag-error" role="alert" hidden></p>
-          </form>
+          <dialog id="tag-window" className="paper" aria-label="公開札">
+            <form id="tag-form" onSubmit={commands['tag-form']}>
+              <textarea
+                id="tag-input"
+                aria-label="札の名"
+                aria-describedby="tag-error"
+                rows={1}
+              ></textarea>
+              <button id="tag-add" type="submit" className="primary">
+                札を添ふ
+              </button>
+              <TagItems />
+              <button type="button" id="tag-close" onClick={commands['tag-close']}>
+                閉づ
+              </button>
+              <p id="tag-error" role="alert" hidden></p>
+            </form>
+          </dialog>
           <p id="body-help" className="sr-only">
             文は右より左へ続く。今のことばは %%ことば%% と囲むべし。一囲みは五十字まで。
           </p>
@@ -193,12 +227,12 @@ export default function Editor() {
             >
               <h3 id="preview-title"></h3>
               <p id="preview-tags" className="vertical"></p>
-              <div id="preview-body" className="prose"></div>
+              <PreviewBody />
             </article>
             <p id="empty-preview" className="help" hidden>
               文をしるさば、ここに見ゆ。
             </p>
-            <div id="issues" aria-label="書きざまの疑ひ"></div>
+            <PreviewIssues />
           </section>
         </div>
       </section>

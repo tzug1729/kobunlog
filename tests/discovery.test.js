@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createBackendHandler,matchesPost} from '../server/backend.mjs';
-import {readDraftStore, validTags} from '../prototypes/vertical/content.js';
+import {createBackendHandler,matchesPost} from '../server/backend.ts';
+import {readDraftStore, validTags} from '../shared/content.ts';
 
 const post={id:crypto.randomUUID(),title:'秋の夜',body:'月**影**さやかなり。',author_name:'紫',tags:['月','秋']};
 

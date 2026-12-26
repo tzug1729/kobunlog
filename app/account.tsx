@@ -1,4 +1,7 @@
+'use client';
+import { useCommands } from './application';
 export default function Account() {
+  const commands = useCommands();
   return (
     <>
       {' '}
@@ -8,14 +11,14 @@ export default function Account() {
             <h2 id="auth-heading" className="vertical">
               入り口
             </h2>
-            <button id="auth-close" type="button">
+            <button id="auth-close" onClick={commands['auth-close']} type="button">
               閉づ
             </button>
-            <button id="auth-refresh" type="button">
+            <button id="auth-refresh" onClick={commands['auth-refresh']} type="button">
               読み直す
             </button>
           </header>
-          <form id="auth-form" className="auth-form" noValidate>
+          <form id="auth-form" onSubmit={commands['auth-form']} className="auth-form" noValidate>
             <div className="account-columns">
               <div id="auth-name-column" className="credential-column" hidden>
                 <div className="credential-heading">
@@ -56,6 +59,7 @@ export default function Account() {
                   <label htmlFor="auth-password">合ひことば</label>
                   <button
                     id="password-toggle"
+                    onClick={commands['password-toggle']}
                     type="button"
                     aria-controls="auth-password"
                     aria-pressed="false"
@@ -117,18 +121,23 @@ export default function Account() {
                 <button id="auth-submit" className="primary" type="submit">
                   入る
                 </button>
-                <button id="auth-back" type="button" hidden>
+                <button id="auth-back" onClick={commands['auth-back']} type="button" hidden>
                   入り口へ
                 </button>
               </div>
               <div className="auth-modes" role="group" aria-label="入り方">
-                <button id="auth-mode-login" type="button" hidden>
+                <button
+                  id="auth-mode-login"
+                  onClick={commands['auth-mode-login']}
+                  type="button"
+                  hidden
+                >
                   入り口へ
                 </button>
-                <button id="auth-forgot" type="button">
+                <button id="auth-forgot" onClick={commands['auth-forgot']} type="button">
                   合ひことばを忘れしとき
                 </button>
-                <button id="auth-mode-signup" type="button">
+                <button id="auth-mode-signup" onClick={commands['auth-mode-signup']} type="button">
                   初めて名を記す
                 </button>
               </div>
@@ -144,7 +153,7 @@ export default function Account() {
           <h1 id="account-heading" className="vertical" tabIndex={-1}>
             名の定め
           </h1>
-          <button id="account-close" type="button">
+          <button id="account-close" onClick={commands['account-close']} type="button">
             戻る
           </button>
         </header>
@@ -160,14 +169,14 @@ export default function Account() {
             下書きの分類
           </a>
         </div>
-        <button id="account-refresh" hidden>
+        <button id="account-refresh" onClick={commands['account-refresh']} hidden>
           読み直す
         </button>
         <div id="account-editor" hidden>
           <div data-field="name" className="credential-column" hidden>
             <div className="credential-heading">
               <label htmlFor="account-name">名</label>
-              <button id="account-rename" type="button">
+              <button id="account-rename" onClick={commands['account-rename']} type="button">
                 改む
               </button>
             </div>
@@ -185,7 +194,11 @@ export default function Account() {
           <div data-field="email" className="credential-column" hidden>
             <div className="credential-heading">
               <label htmlFor="account-email">便りの宛て</label>
-              <button id="account-email-save" type="button">
+              <button
+                id="account-email-save"
+                onClick={commands['account-email-save']}
+                type="button"
+              >
                 改む
               </button>
             </div>
@@ -207,7 +220,11 @@ export default function Account() {
               <label id="account-password-label" htmlFor="account-password">
                 合ひことば
               </label>
-              <button id="account-password-action" type="button">
+              <button
+                id="account-password-action"
+                onClick={commands['account-password-action']}
+                type="button"
+              >
                 便りを送る
               </button>
             </div>
@@ -228,12 +245,19 @@ export default function Account() {
               />
             </div>
             <div className="credential-foot">
-              <button id="account-password-toggle" type="button" hidden>
+              <button
+                id="account-password-toggle"
+                onClick={commands['account-password-toggle']}
+                type="button"
+                hidden
+              >
                 見る
               </button>
             </div>
           </div>
-          <button id="account-cancel">取りやむ</button>
+          <button id="account-cancel" onClick={commands['account-cancel']}>
+            取りやむ
+          </button>
         </div>
         <p id="account-status" className="vertical" role="status"></p>
       </section>

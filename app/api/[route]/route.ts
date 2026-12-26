@@ -1,5 +1,5 @@
-import { createBackendHandler } from '../../../server/backend.mjs';
-import { createAssessmentHandler } from '../../../server/assessment.mjs';
+import { createBackendHandler } from '../../../server/backend.ts';
+import { createAssessmentHandler } from '../../../server/assessment.ts';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;

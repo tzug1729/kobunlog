@@ -1,6 +1,6 @@
 'use client';
 import Image from 'next/image';
-import { useEffect, useState } from 'react';
+import { useApplication } from './application';
 
 type Entry = {
   id: string;
@@ -9,7 +9,7 @@ type Entry = {
   date: string;
   reactions: { image: string; label: string; count: string }[];
 };
-type CatalogueState = {
+export type CatalogueState = {
   posts: Entry[];
   tags: string[];
   active: string;
@@ -18,15 +18,7 @@ type CatalogueState = {
 };
 
 export default function Catalogue() {
-  const [data, setData] = useState<CatalogueState>();
-  useEffect(() => {
-    function receive(event: Event) {
-      setData((event as CustomEvent<CatalogueState>).detail);
-    }
-    window.addEventListener('kobunlog:posts', receive);
-    window.dispatchEvent(new Event('kobunlog:list-ready'));
-    return () => window.removeEventListener('kobunlog:posts', receive);
-  }, []);
+  const { catalogue: data } = useApplication();
   return (
     <>
       <div id="shelf-tags" className="shelf-tags">
@@ -46,7 +38,6 @@ export default function Catalogue() {
         </p>
         <div
           id="articles"
-          data-react-list=""
           role="region"
           tabIndex={0}
           aria-labelledby="list-heading"

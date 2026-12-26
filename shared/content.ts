@@ -1,13 +1,59 @@
+export interface SourceRange { start: number; end: number }
+export interface ContentIssue extends SourceRange { message: string }
+export interface Segment extends SourceRange { kind: 'text' | 'modern' | 'code'; text: string }
+export interface ContainerNode extends SourceRange {
+  kind: 'strong' | 'em' | 'pre' | 'paragraph' | 'quote' | 'heading' | 'item' | 'poem' | 'verse';
+  level?: number;
+  indent?: number;
+  children: ContentNode[];
+}
+export type ContentNode = Segment | ContainerNode | (SourceRange & { kind: 'blank' });
+export interface ParsedContent { segments: Segment[]; blocks: ContentNode[]; issues: ContentIssue[] }
+export interface FormatResult extends SourceRange { source: string }
+export type FormatCommand = 'emphasis' | 'strong' | 'code' | 'modern' | 'poem' | 'heading' | 'quote' | 'list';
+export interface DraftText { title: string; body: string }
+export interface Draft extends DraftText {
+  id: string;
+  updatedAt: string;
+  cloudRevision?: number;
+  tags?: string[];
+  localBackup?: boolean;
+  createdAt?: string | null;
+  publishedPostId?: string | null;
+  reactionTotal?: number | null;
+}
+export interface DraftStore { version: 2; drafts: Draft[] }
+export interface SourceMapping extends SourceRange { textStart: number; textEnd: number }
+export interface AssessmentRange extends SourceRange { text: string; sourceRanges: SourceMapping[] }
+export interface AssessmentResult {
+  overall: { choice: string; confidence: number; score?: number } | null;
+  passages: AssessmentPassage[];
+  exemption?: 'poem-only-v1';
+  providerCalled?: boolean;
+}
+export interface AssessmentPassage extends SourceRange {
+  field: 'title' | 'body';
+  choice: string;
+  confidence: number;
+  sourceRanges?: SourceRange[];
+}
+export type SaveState = '' | 'saving' | 'saved' | 'error';
+export interface SaveFeedback { label: string; message: string; state: SaveState }
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
+
 export const MODERN_LIMIT = 50;
 
 // A deliberately bounded Markdown grammar. All offsets refer to the unchanged
 // UTF-16 source. Code and escaped delimiters are consumed before custom syntax.
-export function parseContent(source) {
-  const segments = [];
-  const issues = [];
-  const blocks = [];
+export function parseContent(source: string): ParsedContent {
+  const segments: Segment[] = [];
+  const issues: ContentIssue[] = [];
+  const blocks: ContentNode[] = [];
   let previousModernEnd = -1;
-  function codeEnd(start, end) {
+  function codeEnd(start: number, end: number) {
     let length = 1;
     while (start + length < end && source[start + length] === '`') length++;
     for (let i = start + length; i < end;) {
@@ -19,12 +65,12 @@ export function parseContent(source) {
     }
     return { close: -1, length };
   }
-  function textNode(kind, start, end, text) {
+  function textNode(kind: Segment['kind'], start: number, end: number, text: string): Segment {
     const node = { kind, start, end, text };
     segments.push(node);
     return node;
   }
-  function closing(marker, from, end) {
+  function closing(marker: string, from: number, end: number): number {
     for (let i = from; i < end; i++) {
       if (source[i] === '\\') { i++; continue; }
       if ((marker.startsWith('*') || marker === '//') && source[i] === '`') {
@@ -39,12 +85,12 @@ export function parseContent(source) {
     }
     return -1;
   }
-  function inline(start, end, depth = 0) {
+  function inline(start: number, end: number, depth = 0): ContentNode[] {
     if (depth > 16) return [textNode('text', start, end, source.slice(start, end))];
-    const nodes = [];
+    const nodes: ContentNode[] = [];
     let i = start;
     let plain = start;
-    function flush(to) {
+    function flush(to: number) {
       if (plain < to) nodes.push(textNode('text', plain, to, source.slice(plain, to)));
     }
     while (i < end) {
@@ -96,7 +142,7 @@ export function parseContent(source) {
         const lines = source.slice(from, to).split('\n');
         let offset = from;
         const children = lines.map((line, index) => {
-          const verse = { kind: 'verse', start: offset, end: offset + line.length, indent: poemIndent(index, lines.length), children: inline(offset, offset + line.length, depth + 1) };
+          const verse: ContainerNode = { kind: 'verse', start: offset, end: offset + line.length, indent: poemIndent(index, lines.length), children: inline(offset, offset + line.length, depth + 1) };
           offset += line.length + 1;
           return verse;
         });
@@ -125,7 +171,7 @@ export function parseContent(source) {
     lines.push({ start, end, next: newline === -1 ? end : end + 1, text: source.slice(start, end) });
     start = newline === -1 ? end : end + 1;
   }
-  function special(line) { return /^(?:#{1,3} |>{1} |[-*] |`{3,})/.test(line.text); }
+  function special(line: { text: string }) { return /^(?:#{1,3} |>{1} |[-*] |`{3,})/.test(line.text); }
   for (let index = 0; index < lines.length;) {
     const line = lines[index];
     const fence = /^(`{3,})[^`]*$/.exec(line.text);
@@ -156,10 +202,10 @@ export function parseContent(source) {
     blocks.push({ kind: 'paragraph', start: line.start, end: lines[last].next, children: inline(line.start, lines[last].end) });
     index = last + 1;
   }
-  const laidOut = [];
+  const laidOut: ContentNode[] = [];
   for (const block of blocks) {
     if (block.kind !== 'paragraph' || !block.children.some(node => node.kind === 'poem')) { laidOut.push(block); continue; }
-    let group = [];
+    let group: ContentNode[] = [];
     const flush = () => { if (group.length) laidOut.push({ ...block, children: group }); group = []; };
     for (const node of block.children) {
       if (node.kind === 'poem') { flush(); laidOut.push(node); }
@@ -172,7 +218,7 @@ export function parseContent(source) {
 
 // Toolbar transformations never normalize unrelated source or silently add
 // placeholder words. An empty selection is placed inside the inserted markers.
-function unformat(source, start, end, command, nodes) {
+function unformat(source: string, start: number, end: number, command: FormatCommand, nodes: ContentNode[]): FormatResult | undefined {
   const kind = command === 'emphasis' ? 'em' : command;
   for (const node of nodes) {
     if (node.start > start || node.end < end) continue;
@@ -188,8 +234,8 @@ function unformat(source, start, end, command, nodes) {
     }
     if (node.kind === kind && ['strong', 'em', 'modern', 'poem', 'code'].includes(kind)) {
       let width = kind === 'em' ? 1 : 2;
-      if (kind === 'code') width = (node.end - node.start - node.text.length) / 2;
-      const triple = kind === 'strong' && node.children.length === 1 && node.children[0].kind === 'em'
+      if (node.kind === 'code') width = (node.end - node.start - node.text.length) / 2;
+      const triple = node.kind === 'strong' && node.children.length === 1 && node.children[0].kind === 'em'
         && node.children[0].start === node.start + 2 && node.children[0].end === node.end - 2;
       const inset = triple ? 3 : width;
       if ((start === node.start + inset && end === node.end - inset)
@@ -199,14 +245,18 @@ function unformat(source, start, end, command, nodes) {
           start: node.start + inset - width, end: node.end - inset - width };
       }
     }
-    if (node.children) {
+    if ('children' in node) {
       const result = unformat(source, start, end, command, node.children);
       if (result) return result;
     }
   }
 }
 
-export function applyFormat(source, start, end, command) {
+function hasKey<T extends object>(table: T, key: PropertyKey): key is keyof T {
+  return Object.hasOwn(table, key);
+}
+
+export function applyFormat(source: string, start: number, end: number, command: FormatCommand): FormatResult {
   const selected = source.slice(start, end);
   const { blocks } = parseContent(source);
   const removed = unformat(source, start, end, command, blocks);
@@ -227,7 +277,7 @@ export function applyFormat(source, start, end, command) {
     throw new RangeError('行をまたぐかざりは、いまだかなはず。一行づつ選ぶべし。');
   }
   const wrappers = { strong: '**', emphasis: '*', modern: '%%', code: '`', poem: '//' };
-  if (Object.hasOwn(wrappers, command)) {
+  if (hasKey(wrappers, command)) {
     let marker = wrappers[command];
     if (command === 'code') {
       const longest = Math.max(0, ...(selected.match(/`+/g) || []).map((run) => run.length));
@@ -250,7 +300,7 @@ export function applyFormat(source, start, end, command) {
     return { source: next, start: start + marker.length + padding.length, end: end + marker.length + padding.length };
   }
   const prefixes = { heading: '## ', quote: '> ', list: '- ' };
-  if (!Object.hasOwn(prefixes, command)) throw new Error('このかざりは、いまだかなはず。');
+  if (!hasKey(prefixes, command)) throw new Error('このかざりは、いまだかなはず。');
   const from = start === 0 ? 0 : source.lastIndexOf('\n', start - 1) + 1;
   const selectedEnd = end > start && source[end - 1] === '\n' ? end - 1 : end;
   let to = source.indexOf('\n', selectedEnd);
@@ -268,32 +318,34 @@ export function applyFormat(source, start, end, command) {
   return { source: source.slice(0, from) + replacement + source.slice(to), start: from, end: from + replacement.length };
 }
 
-export function readDraft(raw) {
+export function readDraft(raw: string | null): DraftText | null {
   try {
-    const value = JSON.parse(raw);
-    if (value?.version !== 1 || typeof value.title !== 'string' || typeof value.body !== 'string') return null;
+    if (raw === null) return null;
+    const value: unknown = JSON.parse(raw);
+    if (!isRecord(value) || value.version !== 1 || typeof value.title !== 'string' || typeof value.body !== 'string') return null;
     return { title: value.title, body: value.body };
   } catch { return null; }
 }
 // Versioned, browser-local drafts. Do not discard malformed or legacy data.
 
-function validDraft(draft) {
-  return draft && typeof draft.id === 'string' && /^[a-zA-Z0-9-]+$/.test(draft.id)
+function validDraft(draft: unknown): draft is DraftText & Record<string, unknown> & { id: string; updatedAt: string; cloudRevision?: number } {
+  return isRecord(draft) && typeof draft.id === 'string' && /^[a-zA-Z0-9-]+$/.test(draft.id)
     && typeof draft.title === 'string' && typeof draft.body === 'string'
     && typeof draft.updatedAt === 'string' && Number.isFinite(Date.parse(draft.updatedAt))
-    && (draft.cloudRevision === undefined || (Number.isSafeInteger(draft.cloudRevision) && draft.cloudRevision >= 0));
+    && (draft.cloudRevision === undefined || (typeof draft.cloudRevision === 'number' && Number.isSafeInteger(draft.cloudRevision) && draft.cloudRevision >= 0));
 }
 
-export function validTags(tags) {
+export function validTags(tags: unknown): tags is string[] {
   return Array.isArray(tags) && tags.length <= 8 && new Set(tags).size === tags.length &&
     tags.every(t => typeof t === 'string' && Array.from(t).length <= 20 && t.length &&
       !/[\s\p{Cc}、,#＃]/u.test(t));
 }
 
-export function readDraftStore(raw) {
+export function readDraftStore(raw: string | null): DraftStore | null {
   try {
-    const store = JSON.parse(raw);
-    if (store?.version !== 2 || !Array.isArray(store.drafts)
+    if (raw === null) return null;
+    const store: unknown = JSON.parse(raw);
+    if (!isRecord(store) || store.version !== 2 || !Array.isArray(store.drafts)
       || !store.drafts.every(validDraft)
       || new Set(store.drafts.map((draft) => draft.id)).size !== store.drafts.length) return null;
     return { version: 2, drafts: store.drafts.map(draft => {
@@ -305,20 +357,20 @@ export function readDraftStore(raw) {
         ...(localBackup === true ? { localBackup } : {}),
         ...(typeof createdAt === 'string' && Number.isFinite(Date.parse(createdAt)) ? { createdAt } : {}),
         ...(typeof publishedPostId === 'string' ? { publishedPostId } : {}),
-        ...(Number.isSafeInteger(reactionTotal) && reactionTotal >= 0 ? { reactionTotal } : {}),
+        ...(typeof reactionTotal === 'number' && Number.isSafeInteger(reactionTotal) && reactionTotal >= 0 ? { reactionTotal } : {}),
       };
     }) };
   } catch { return null; }
 }
 
-export function migrateLegacyDraft(raw, id, updatedAt) {
+export function migrateLegacyDraft(raw: string | null, id: string, updatedAt: string) {
   const draft = readDraft(raw);
   if (!draft) return null;
   const store = { version: 2, drafts: [{ ...draft, id, updatedAt }] };
   return readDraftStore(JSON.stringify(store));
 }
 
-export function upsertDraft(store, draft) {
+export function upsertDraft(store: DraftStore, draft: Draft): DraftStore {
   if (!validDraft(draft)) throw new TypeError('Invalid draft');
   const exists = store.drafts.some((item) => item.id === draft.id);
   return { version: 2, drafts: exists
@@ -327,15 +379,15 @@ export function upsertDraft(store, draft) {
 }
 
 
-export function passwordRequirements(value) {
+export function passwordRequirements(value: string) {
   return { length: value.length >= 8 && value.length <= 256, letter: /[A-Za-z]/.test(value), number: /[0-9]/.test(value), characters: /^[A-Za-z0-9]+$/.test(value) };
 }
 
-export function mergeIssueRanges(source, issues) {
+export function mergeIssueRanges(source: string, issues: SourceRange[]) {
   const ranges = issues.filter(({ start, end }) => Number.isInteger(start) && Number.isInteger(end)
     && start >= 0 && end > start && end <= source.length).map(({ start, end }) => ({ start, end }))
     .sort((a, b) => a.start - b.start || a.end - b.end);
-  const merged = [];
+  const merged: SourceRange[] = [];
   for (const range of ranges) {
     const previous = merged.at(-1);
     if (previous && range.start <= previous.end) previous.end = Math.max(previous.end, range.end);
@@ -345,12 +397,12 @@ export function mergeIssueRanges(source, issues) {
 }
 
 // Warnings are also publication failures: every checked passage must pass.
-export function isAssessmentWarning(passage) {
-  return passage?.choice !== 'classical' || !Number.isFinite(passage.confidence) || passage.confidence < 0.5 || passage.confidence > 1;
+export function isAssessmentWarning(passage: unknown) {
+  return !isRecord(passage) || typeof passage.confidence !== 'number' || passage.choice !== 'classical' || !Number.isFinite(passage.confidence) || passage.confidence < 0.5 || passage.confidence > 1;
 }
 
 
-export function displayNameInput(value) {
+export function displayNameInput(value: unknown) {
   // Japanese scripts, iteration/long-vowel marks and an internal full-width space.
   // No transliteration, trimming or deletion of user input.
   if (typeof value !== 'string' || !value || Array.from(value).length > 30
@@ -358,7 +410,7 @@ export function displayNameInput(value) {
     || !/^[ぁ-ゖァ-ヺ一-鿿㐀-䶿豈-﫿\u{20000}-\u{323AF}々〆〇ーゝゞヽヾ゙゚　]+$/u.test(value)) return null;
   return { displayName: value };
 }
-export function emailInput(value) {
+export function emailInput(value: unknown) {
   if (typeof value !== 'string' || value.length > 254) return null;
   const parts = value.split('@');
   if (parts.length !== 2 || parts[0].length > 64 || !/^[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+)*$/.test(parts[0])) return null;
@@ -367,9 +419,11 @@ export function emailInput(value) {
   return value.toLowerCase();
 }
 
-export function createSaveFeedback(render, { schedule = setTimeout, cancel = clearTimeout } = {}) {
-  let timer;
-  return (message = '', state = '') => {
+export function createSaveFeedback(render: (feedback: SaveFeedback) => void, {
+  schedule = setTimeout, cancel = clearTimeout
+}: { schedule?: (fn: () => void, delay: number) => ReturnType<typeof setTimeout>; cancel?: typeof clearTimeout } = {}) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  return (message = '', state: SaveState = '') => {
     if (timer !== undefined) cancel(timer);
     timer = undefined;
     const label = state === 'saving' ? '留めつつ…' : state === 'saved' ? '留めたり' : state === 'error' ? '留め得ず' : '下書きを留む';
@@ -379,7 +433,9 @@ export function createSaveFeedback(render, { schedule = setTimeout, cancel = cle
 }
 
 // Format counts and page positions at the display boundary only.
-export function formatCount(value) {
+export function formatCount(input: unknown) {
+  if (typeof input !== 'number') return '―';
+  let value = input;
   if (!Number.isSafeInteger(value) || value < 0) return '―';
   if (value === 0) return '零';
   const digits = '零一二三四五六七八九';
@@ -401,7 +457,7 @@ export function formatCount(value) {
 }
 
 // Gregorian calendar, Japanese month/day names; deliberately no lunar conversion.
-export function formatJapaneseDate(value) {
+export function formatJapaneseDate(value: string | number | Date) {
   const date = new Date(value);
   if (!Number.isFinite(date.getTime())) return '';
   const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', {
@@ -415,28 +471,30 @@ export function formatJapaneseDate(value) {
 }
 
 // Trim visible characters only after parsing, keeping format delimiters intact.
-export function excerptContent(source, limit = 100) {
+export function excerptContent(source: string, limit = 100) {
   const parsed = parseContent(source);
   let remaining = Math.max(0, limit);
   let truncated = false;
-  function trim(node) {
-    if (node.children) {
-      const children = node.children.map(trim).filter(Boolean);
+  function trim(node: ContentNode): ContentNode | null {
+    if ('children' in node) {
+      const children = node.children.map(trim).filter(item => item !== null);
       return children.length ? { ...node, children } : null;
     }
-    if (node.text === undefined) return null;
+    if (!('text' in node)) return null;
     const chars = Array.from(node.text);
     const text = chars.slice(0, remaining).join('');
     remaining -= Array.from(text).length;
     if (text.length < node.text.length) truncated = true;
     return text ? { ...node, text } : null;
   }
-  const blocks = parsed.blocks.map(trim).filter(Boolean);
-  if (truncated && blocks.length) blocks.at(-1).children.push({ kind: 'text', text: '…' });
+  const blocks = parsed.blocks.map(trim).filter(item => item !== null);
+  const last = blocks.at(-1);
+  if (truncated && last && 'children' in last) last.children.push({ kind: 'text', text: '…', start: last.end, end: last.end });
   return { ...parsed, blocks, truncated };
 }
 
-export function isPublicationApproved(result) {
+export function isPublicationApproved(result: unknown) {
+  if (!isRecord(result)) return false;
   if (result?.exemption === 'poem-only-v1') return result.overall === null
     && Array.isArray(result.passages) && result.passages.length === 0 && result.providerCalled === false;
 
@@ -444,11 +502,11 @@ export function isPublicationApproved(result) {
     && result.passages.length > 0 && result.passages.every(passage => !isAssessmentWarning(passage));
 }
 
-export function poemIndent(index, count) {
+export function poemIndent(index: number, count: number) {
   return count === 5 ? [0, 1, 2, 1, 2][index] : index * Math.min(1, 6 / Math.max(1, count - 1));
 }
 
-function hasOpenPoem(text) {
+function hasOpenPoem(text: string) {
   // Only look for delimiters outside escaped text, inline code and modern spans.
   const visible = text.replace(/\\.|`+[^`]*`+|%%[\s\S]*?%%/gu, '');
   return (visible.match(/\/\//g) || []).length % 2 === 1;
@@ -456,41 +514,41 @@ function hasOpenPoem(text) {
 
 // Join formatting leaves within a block, while retaining exact source mappings.
 // Explicit modern/code spans are boundaries, never concatenated into new words.
-export function assessmentTextRanges(source) {
+export function assessmentTextRanges(source: string) {
   const parsed = parseContent(source);
-  const ranges = [];
+  const ranges: AssessmentRange[] = [];
   let text = '';
-  let sourceRanges = [];
+  let sourceRanges: SourceMapping[] = [];
   function flush() {
-    if (text.trim()) ranges.push({ text, start: sourceRanges[0].start, end: sourceRanges.at(-1).end, sourceRanges });
+    if (text.trim()) ranges.push({ text, start: sourceRanges[0].start, end: sourceRanges[sourceRanges.length - 1].end, sourceRanges });
     text = ''; sourceRanges = [];
   }
-  function visit(node) {
+  function visit(node: ContentNode) {
     if (node.kind === 'text') {
       const start = source[node.start] === '\\' && node.end - node.start === 2 ? node.start + 1 : node.start;
       sourceRanges.push({ start, end: node.end, textStart: text.length, textEnd: text.length + node.text.length });
       text += node.text;
     } else if (['modern','code','pre','poem'].includes(node.kind)) flush();
     else if (node.kind === 'verse') { flush(); node.children.forEach(visit); flush(); }
-    else if (node.children) node.children.forEach(visit);
+    else if ('children' in node) node.children.forEach(visit);
   }
   for (const block of parsed.blocks) { flush(); visit(block); flush(); }
   return { ...parsed, ranges };
 }
 
-export function assessmentHighlights(passages = []) {
+export function assessmentHighlights(passages: AssessmentPassage[] = []) {
   return (Array.isArray(passages) ? passages : []).filter(isAssessmentWarning).flatMap(passage => (passage.sourceRanges || [passage]).map(range => ({ ...range, field: passage.field })));
 }
 
-export function isPoemOnly(source) {
+export function isPoemOnly(source: string) {
   const parsed = parseContent(source);
-  const text = node => node.children ? node.children.map(text).join('') : node.text || '';
+  const text = (node: ContentNode): string => 'children' in node ? node.children.map(text).join('') : 'text' in node ? node.text : '';
   let poem = false;
   let prose = false;
-  function visit(node) {
+  function visit(node: ContentNode) {
     if (node.kind === 'poem') { if (text(node).trim()) poem = true; return; }
-    if (node.children) node.children.forEach(visit);
-    else if (node.text?.trim()) prose = true;
+    if ('children' in node) node.children.forEach(visit);
+    else if ('text' in node && node.text.trim()) prose = true;
   }
   parsed.blocks.forEach(visit);
   return parsed.issues.length === 0 && poem && !prose;

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { REACTIONS, directReactions, topReactions } from '../prototypes/vertical/reactions.js';
+import { REACTIONS, directReactions, topReactions } from '../shared/reactions.ts';
 
 test('心の名簿は種類ごとに独自の正方形PNGと和語を持つ', () => {
   const images = new Set();

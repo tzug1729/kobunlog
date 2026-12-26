@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createBackendHandler } from '../server/backend.mjs';
-import { topReactions } from '../prototypes/vertical/reactions.js';
+import { createBackendHandler } from '../server/backend.ts';
+import { topReactions } from '../shared/reactions.ts';
 const owner='11111111-1111-4111-8111-111111111111';
 const post='22222222-2222-4222-8222-222222222222';
 const second='33333333-3333-4333-8333-333333333333';

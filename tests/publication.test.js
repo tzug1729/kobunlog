@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createBackendHandler } from '../server/backend.mjs';
-import { createAssessmentHandler, articleHash } from '../server/assessment.mjs';
-import { formatJapaneseDate } from '../prototypes/vertical/content.js';
+import { createBackendHandler } from '../server/backend.ts';
+import { createAssessmentHandler, articleHash } from '../server/assessment.ts';
+import { formatJapaneseDate } from '../shared/content.ts';
 const origin = 'https://example.test';
 const owner = '11111111-1111-4111-8111-111111111111';
 const draft = {id:'22222222-2222-4222-8222-222222222222',title:'竹取物語',body:'春はあけぼの。',revision:2};

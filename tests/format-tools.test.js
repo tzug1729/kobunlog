@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { applyFormat } from '../prototypes/vertical/content.js';
+import { applyFormat } from '../shared/content.ts';
 
 for (const [command, value] of [
   ['strong', '春🌸'], ['emphasis', '秋'], ['modern', 'スマホ'], ['poem', '春\n秋'],

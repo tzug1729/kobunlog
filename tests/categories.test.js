@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createBackendHandler } from '../server/backend.mjs';
+import { createBackendHandler } from '../server/backend.ts';
 
 const id = 'abcdef12-3456-4789-9234-123456789abc';
 const origin = 'http://localhost';

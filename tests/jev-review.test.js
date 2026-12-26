@@ -1,10 +1,11 @@
+import { stripTypeScriptTypes } from 'node:module';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
-import { formatCount, mergeIssueRanges } from '../prototypes/vertical/content.js';
+import { formatCount, mergeIssueRanges } from '../shared/content.ts';
 
-const source = readFileSync(new URL('../prototypes/vertical/app.js', import.meta.url), 'utf8');
+const source = stripTypeScriptTypes(readFileSync(new URL('../shared/application.ts', import.meta.url), 'utf8'));
 
 function editor() {
   const buttons = [];

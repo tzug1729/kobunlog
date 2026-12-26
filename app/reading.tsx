@@ -1,15 +1,26 @@
+'use client';
+import { useCommands, useScreen } from './application';
+import { Article, ReactionButtons } from './reading-content';
 import Catalogue from './catalogue';
 import Image from 'next/image';
 export default function Reading() {
+  const screen = useScreen();
+  const commands = useCommands();
   return (
     <>
       {' '}
-      <section id="list-view" className="workspace" aria-labelledby="list-heading">
+      <section
+        id="list-view"
+        className="workspace"
+        aria-labelledby="list-heading"
+        hidden={screen !== 'list'}
+      >
         <aside className="tools search-panel" aria-label="記事の検索と栞">
           <div className="search-heading">
             <h1 id="list-heading">文ども</h1>
             <button
               id="bookmarks"
+              onClick={commands['bookmarks']}
               type="button"
               aria-pressed="false"
               aria-label="この端末の栞を開く"
@@ -20,7 +31,12 @@ export default function Reading() {
               栞
             </button>
           </div>
-          <form id="find-form" role="search" aria-label="公開された文を探す">
+          <form
+            id="find-form"
+            onSubmit={commands['find-form']}
+            role="search"
+            aria-label="公開された文を探す"
+          >
             <label>
               語句・作者
               <input
@@ -46,7 +62,7 @@ export default function Reading() {
                 <Image unoptimized alt="" width={34} height={34} src="/art/dictionary.webp" />
                 探す
               </button>
-              <button id="clear-filter" type="button">
+              <button id="clear-filter" onClick={commands['clear-filter']} type="button">
                 解除
               </button>
             </div>
@@ -61,31 +77,37 @@ export default function Reading() {
         </aside>
         <Catalogue />
       </section>
-      <section id="read-view" className="workspace" aria-labelledby="read-heading" hidden>
+      <section
+        id="read-view"
+        className="workspace"
+        aria-labelledby="read-heading"
+        hidden={screen !== 'read'}
+      >
         <div className="tools">
           <div className="page-heading">
             <div className="page-heading-actions">
               <a id="read-back" className="vertical" href="#list">
                 文どもへ
               </a>
-              <button id="bookmark" aria-pressed="false" disabled>
+              <button id="bookmark" onClick={commands['bookmark']} aria-pressed="false">
                 <svg aria-hidden="true" viewBox="0 0 24 24">
                   <path d="M5 3h14v18l-7-5-7 5z" />
                 </svg>
                 栞
               </button>
-              <button id="share" disabled>
+              <button id="share" onClick={commands['share']}>
                 <svg aria-hidden="true" viewBox="0 0 24 24">
                   <path d="M12 15V2m-5 5 5-5 5 5M6 10H3v11h18V10h-3" />
                 </svg>
                 共有
               </button>
-              <div
-                id="reaction-buttons"
-                role="group"
-                aria-label="反応を選ぶ。再び押して取り消す"
-              ></div>
-              <button id="reaction-refresh" type="button" hidden>
+              <ReactionButtons />
+              <button
+                id="reaction-refresh"
+                onClick={commands['reaction-refresh']}
+                type="button"
+                hidden
+              >
                 読み直す
               </button>
             </div>
@@ -102,14 +124,7 @@ export default function Reading() {
             tabIndex={0}
             aria-describedby="read-help"
           >
-            <div className="read-title">
-              <h1 id="read-heading" className="vertical"></h1>
-
-              <a id="read-author" className="author vertical"></a>
-              <p id="read-dates" className="article-dates vertical"></p>
-              <div id="read-tags" className="tag-list"></div>
-            </div>
-            <div id="read-body" className="prose"></div>
+            <Article />
           </article>
         </div>
       </section>

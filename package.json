@@ -4,18 +4,21 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev:next": "node scripts/next-assets.mjs && next dev --webpack --hostname 127.0.0.1",
-    "build:next": "node scripts/next-assets.mjs && next build --webpack",
-    "start:next": "next start --hostname 127.0.0.1",
-    "lint": "eslint app next.config.ts",
-    "format": "prettier --write app next.config.ts",
+    "dev:next": "npm run dev",
+    "build:next": "npm run build",
+    "start:next": "npm run start",
+    "lint": "eslint app shared server api scripts evaluation next.config.ts",
+    "format": "prettier --write app shared server api scripts evaluation next.config.ts",
     "typecheck": "tsc --noEmit",
-    "dev": "node --env-file-if-exists=.env.local scripts/serve.mjs",
+    "dev": "node scripts/next-assets.ts && next dev --webpack --hostname 127.0.0.1",
     "test": "node --test",
-    "check": "node --check prototypes/vertical/app.js && node --check prototypes/vertical/content.js && node --check prototypes/vertical/reactions.js && node --check scripts/serve.mjs && node --check evaluation/classifier.mjs && node --check evaluation/fixtures.mjs && node --check scripts/evaluate-classifier.mjs && node --check server/assessment.mjs && node --check server/backend.mjs && node --check api/index.mjs && node --check scripts/build.mjs && node --check scripts/verify-public.mjs && node --check server/account.mjs && node --check server/categories.mjs && node --check prototypes/vertical/sw.js",
-    "evaluate": "node scripts/evaluate-classifier.mjs",
-    "build": "node scripts/build.mjs",
-    "verify-public": "node --env-file-if-exists=.env.local scripts/verify-public.mjs"
+    "check": "node --check prototypes/vertical/sw.js && node --check prototypes/vertical/legacy.js && tsc --noEmit",
+    "evaluate": "node scripts/evaluate-classifier.ts",
+    "build": "node scripts/next-assets.ts && next build --webpack",
+    "verify-public": "node --env-file-if-exists=.env.local scripts/verify-public.ts",
+    "dev:legacy": "node --env-file-if-exists=.env.local scripts/serve.ts",
+    "build:legacy": "node scripts/build.ts",
+    "start": "next start --hostname 127.0.0.1"
   },
   "engines": {
     "node": "26.x"

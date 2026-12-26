@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readDraftStore, migrateLegacyDraft, upsertDraft } from '../prototypes/vertical/content.js';
+import { readDraftStore, migrateLegacyDraft, upsertDraft } from '../shared/content.ts';
 
 const first = { id: 'first', title: '春', body: '春の文\n%%説明%%', updatedAt: '2026-11-14T12:00:00.000Z' };
 const second = { id: 'second', title: '', body: '', updatedAt: '2026-11-14T12:01:00.000Z' };

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { articleHash } from '../server/assessment.mjs';
-import { createBackendHandler } from '../server/backend.mjs';
+import { articleHash } from '../server/assessment.ts';
+import { createBackendHandler } from '../server/backend.ts';
 
 const origin = 'http://localhost:3000';
 const userId = '11111111-1111-4111-8111-111111111111';

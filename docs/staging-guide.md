@@ -4,12 +4,14 @@
 
 ## 構成と検査
 
-Node.js 26.x・npm、Framework PresetはNext.js、Build Commandはnpm run build:next、Output Directoryは.next。
+Node.js 26.x・npm、Framework PresetはNext.js、Build Commandはnpm run build、Output Directoryは.next。
 
 ```sh
 npm test
 npm run check
-npm run build:next
+npm run lint
+npm run typecheck
+npm run build
 npm run verify-public
 ```
 

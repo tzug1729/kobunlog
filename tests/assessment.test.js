@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createAssessmentHandler, assessmentRequest, prepareAssessment, articleHash, ASSESSMENT_LIMITS } from '../server/assessment.mjs';
+import { createAssessmentHandler, assessmentRequest, prepareAssessment, articleHash, ASSESSMENT_LIMITS } from '../server/assessment.ts';
 
 const origin = 'http://localhost:3000';
 const key = 'fake-test-key';

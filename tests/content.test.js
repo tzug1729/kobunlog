@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseContent, excerptContent, isPoemOnly, assessmentTextRanges, poemIndent, assessmentHighlights, readDraft, applyFormat } from '../prototypes/vertical/content.js';
+import { parseContent, excerptContent, isPoemOnly, assessmentTextRanges, poemIndent, assessmentHighlights, readDraft, applyFormat } from '../shared/content.ts';
 
 test('50文字は許容し、51文字は元の区間の位置とともに報告する', () => {
   assert.equal(parseContent(`%%${'あ'.repeat(50)}%%`).issues.length, 0);

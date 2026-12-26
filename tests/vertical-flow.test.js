@@ -1,10 +1,11 @@
+import { stripTypeScriptTypes } from 'node:module';
 import { JSDOM } from 'jsdom';
 import { readFileSync } from 'node:fs';
 import { runInContext } from 'node:vm';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import * as content from '../prototypes/vertical/content.js';
-import * as reactions from '../prototypes/vertical/reactions.js';
+import * as content from '../shared/content.ts';
+import * as reactions from '../shared/reactions.ts';
 
 const source = name => readFileSync(new URL('../prototypes/vertical/'+name,import.meta.url),'utf8');
 const id = crypto.randomUUID();
@@ -43,7 +44,7 @@ async function page(t, path, signedIn=true) {
   w.addEventListener('error',event=>assert.fail(event.message));
   w.document.fonts = {ready:Promise.resolve(),addEventListener(){}};
   w.HTMLElement.prototype.scrollIntoView = ()=>{};
-  runInContext(source('app.js').replace(/^import .*$/gm,''),dom.getInternalVMContext());
+  runInContext(stripTypeScriptTypes(readFileSync(new URL('../shared/application.ts',import.meta.url),'utf8')).replace(/^import [\s\S]*? from ['"][^'"]+['"];/gm,'').replace('export function mountApplication','function mountApplication')+'\nmountApplication();',dom.getInternalVMContext());
   await settle();
   return {w,calls,get:key=>w.document.getElementById(key)};
 }
@@ -65,12 +66,36 @@ test('古文確認後の投稿は保存を繰り返さず、記録の再利用�
   assert.equal(calls[0].body.cachedOnly,true);
   assert.equal(get('check-message').textContent,'文を掲げたり');
 });
+test('同じ文で札の小窓を開き直すと途中の文字を保ち、未追加の札を保存しない',async t=>{
+  const {get,w,calls}=await page(t,'admin/posts/'+id);
+  get('tag-open').click();
+  const input=get('tag-input');
+  input.value='夜'.repeat(21);
+  get('tag-add').click();
+  assert.equal(input.getAttribute('aria-invalid'),'true');
+  input.value='夜'.repeat(20);
+  input.dispatchEvent(new w.Event('input'));
+  assert.equal(get('tag-error').hidden,true);
+  assert.equal(input.hasAttribute('aria-invalid'),false);
+  get('tag-add').click();
+  input.value='朝';
+  get('tag-close').click();
+  get('tag-open').click();
+  assert.equal(input.value,'朝');
+  assert.equal(get('tag-items').childElementCount,2);
+  get('tag-close').click();
+  calls.length=0;
+  get('save').click();
+  await settle();
+  assert.deepEqual(calls.find(c=>c.body.tags)?.body.tags,['秋','夜'.repeat(20)]);
+});
+
 test('公開札だけの変更では記録を維持し、題の編集後は新たに判定できる',async t=>{
   const {get,w,calls}=await page(t,'admin/posts/'+id);
   get('assessment-open').click();
   await settle();
   get('tag-open').click();
-  assert.equal(get('tag-form').hidden,false);
+  assert.equal(get('tag-window').open,true);
   assert.equal(get('tag-items').firstElementChild.getAttribute('aria-label'),'秋を外す');
   get('tag-items').firstElementChild.click();
   const input=get('tag-input');
@@ -79,18 +104,27 @@ test('公開札だけの変更では記録を維持し、題の編集後は新�
   assert.equal(get('tag-items').childElementCount,0);
   get('tag-add').click();
   assert.equal(input.value,'');
-  assert.equal(get('tag-form').hidden,false);
+  assert.equal(get('tag-window').open,true);
   input.value='月';
   get('tag-add').click();
   assert.equal(get('tag-error').hidden,false);
   await settle();
-  assert.equal(get('notice-text').textContent,'この札はすでに添へたり。');
+  assert.equal(get('tag-error').textContent,'この札はすでに添へたり。');
   input.value='秋';
   input.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Enter',bubbles:true}));
   assert.equal(get('tag-items').childElementCount,2);
   get('tag-items').lastElementChild.click();
   assert.equal(get('tag-items').childElementCount,1);
   input.value='歌';
+  get('tag-add').click();
+  get('tag-close').click();
+  assert.equal(get('tag-window').open,false);
+  assert.equal(w.document.activeElement,get('tag-open'));
+  get('tag-open').click();
+  assert.equal(w.document.activeElement,input);
+  input.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
+  assert.equal(get('tag-window').open,false);
+  assert.equal(get('body').value,draft.body);
   calls.length=0;
   get('publish').click();
   await settle();
@@ -143,6 +177,38 @@ test('栞はこのブラウザーに残し、共有するのは公開記事のUR
   assert.ok(calls.some(call=>call.url==='/api/posts?tag='+encodeURIComponent('秋')));
 });
 
+test('一覧には正の反応を最大五種、件数順と同数時の識別子順で示す',async t=>{
+  const {get,w}=await page(t,'#list');
+  const reaction_counts={aware:3,wokashi:5,medetashi:2,utsukushi:3,emotion0:1,emotion1:4};
+  w.fetch=async()=>Response.json({posts:[{...post,reaction_counts}]});
+  get('posts-refresh').click();
+  await settle();
+  const images=get('articles').querySelectorAll('.reaction-counts img');
+  assert.deepEqual([...images].map(img=>img.alt),['をかし','喜び','あはれ','うつくし','めでたし']);
+});
+
+test('反応の重複送信を防ぎ、失敗後は数を読み直して同じ操作列に戻る',async t=>{
+  const {get,w}=await page(t,'#read-'+id);
+  const button=get('reaction-buttons').firstElementChild;
+  let sent=0;
+  w.fetch=async()=>{
+    sent++;
+    return Response.json({error:'unavailable'},{status:503});
+  };
+  button.click();
+  button.click();
+  await settle();
+  assert.equal(sent,1);
+  assert.equal(button.getAttribute('aria-disabled'),'true');
+  assert.equal(get('reaction-refresh').hidden,false);
+  w.fetch=async()=>Response.json({counts:{wokashi:1},selected:['wokashi']});
+  get('reaction-refresh').click();
+  await settle();
+  assert.equal(button.getAttribute('aria-pressed'),'true');
+  assert.equal(button.getAttribute('aria-disabled'),'false');
+  assert.equal(w.document.activeElement,button);
+});
+
 test('本文の操作列から絵だけで反応を選べて、道具は常設される',async t=>{
   const {get}=await page(t,'#read-'+id);
   assert.equal(get('format-tools').hidden,false);
@@ -158,7 +224,7 @@ test('本文の操作列から絵だけで反応を選べて、道具は常設�
   }
 });
 
-test('入り口で合ひことばを忘れしとき、宛てだけで便りを求め、巻物に知らせる',async t=>{
+test('入り口で合ひことばを忘れしとき、宛てだけで便りを求め、窓内に案内を残す',async t=>{
   const {get,calls}=await page(t,'#list',false);
   get('auth-open').click();
   get('auth-forgot').click();
@@ -167,8 +233,47 @@ test('入り口で合ひことばを忘れしとき、宛てだけで便りを�
   get('auth-form').requestSubmit();
   await settle();
   assert.deepEqual(calls.at(-1).body,{action:'password-forgot',email:'writer@example.test'});
-  assert.ok(get('auth-window').contains(get('scroll-notice')));
-  assert.match(get('notice-text').textContent,/便りの届くべし/);
+  assert.ok(get('auth-window').contains(get('auth-status')));
+  assert.equal(get('auth-status').hidden,false);
+  assert.match(get('auth-status').textContent,/便りの届くべし/);
+  assert.equal(get('scroll-notice').hidden,true);
+});
+
+test('検索結果なしと再読込失敗は巻物を閉じた後も次の操作が分かる',async t=>{
+  const {w,get}=await page(t,'#list');
+  w.fetch=async()=>Response.json({posts:[]});
+  get('find-word').value='秋草';
+  get('find-form').requestSubmit();
+  await settle();
+  assert.equal(get('empty-posts').hidden,false);
+  assert.match(get('empty-posts').textContent,/解除/);
+  assert.equal(get('clear-filter').disabled,false);
+  w.fetch=async()=>{throw new Error('offline');};
+  get('posts-refresh').click();
+  await settle();
+  get('notice-close').click();
+  assert.equal(get('posts-status').dataset.state,'error');
+  assert.match(get('posts-status').textContent,/読み直し得ず/);
+  assert.equal(get('posts-refresh').disabled,false);
+});
+
+test('アカウント保存の失敗後に原稿を残し、再試行時は保存先を示す',async t=>{
+  const {w,get}=await page(t,'admin/posts/'+id);
+  const original=w.fetch;
+  get('body').value='秋は夕暮れ。雁の声。';
+  get('body').dispatchEvent(new w.Event('input'));
+  w.fetch=async()=>{throw new Error('offline');};
+  get('save').click();
+  await settle();
+  get('notice-close').click();
+  assert.equal(get('save-status').dataset.state,'error');
+  assert.ok(get('save-status').textContent);
+  assert.equal(get('body').value,'秋は夕暮れ。雁の声。');
+  w.fetch=original;
+  get('save').click();
+  await settle();
+  assert.equal(get('save').textContent,'名に留めたり');
+  assert.equal(get('save-status').textContent,'');
 });
 
 test('便りから戻ると符号を消し、合ひことばを改むる欄を開く',async t=>{
@@ -183,4 +288,35 @@ test('便りから戻ると符号を消し、合ひことばを改むる欄を�
   await settle();
   assert.deepEqual(calls.filter(c=>c.url==='/api/account' && c.body.action).map(c=>c.body.action),['password-verify','password']);
   assert.equal(get('account-password').value,'');
+});
+
+test('見返すと複数の疑ひを見分けられ、二つ目の原文だけを選べる',async t=>{
+  const {get,w}=await page(t,'admin/posts/'+id);
+  const body=get('body');
+  body.focus();
+  body.value='%%春%%%%秋%%\n//冬';
+  body.dispatchEvent(new w.Event('input'));
+  get('preview-open').click();
+  const rows=get('issues').children;
+  assert.equal(rows.length,2);
+  assert.match(rows[0].textContent,/秋.*続けて/);
+  assert.match(rows[1].textContent,/冬.*歌/);
+  rows[1].querySelector('button').click();
+  assert.equal(w.document.activeElement,body);
+  assert.equal(body.value.slice(body.selectionStart,body.selectionEnd),'//冬');
+});
+
+test('書式の取り消しは本文の選択方向を保ち、題では無効になる',async t=>{
+  const {get}=await page(t,'admin/posts/'+id);
+  const body=get('body');
+  body.focus();
+  body.setSelectionRange(0,2,'backward');
+  get('format-toolbar').querySelector('[data-format=strong]').click();
+  assert.match(body.value,/^\*\*秋は\*\*/);
+  get('title').focus();
+  assert.equal(get('undo').disabled,true);
+  body.focus();
+  get('undo').click();
+  assert.equal(body.value,draft.body);
+  assert.deepEqual([body.selectionStart,body.selectionEnd,body.selectionDirection],[0,2,'backward']);
 });

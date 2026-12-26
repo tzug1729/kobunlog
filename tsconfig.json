@@ -21,7 +21,8 @@
       {
         "name": "next"
       }
-    ]
+    ],
+    "allowImportingTsExtensions": true
   },
   "include": [
     "next-env.d.ts",
@@ -29,7 +30,12 @@
     "app/**/*.ts",
     "next.config.ts",
     ".next/types/**/*.ts",
-    ".next/dev/types/**/*.ts"
+    ".next/dev/types/**/*.ts",
+    "shared/**/*.ts",
+    "server/**/*.ts",
+    "evaluation/**/*.ts",
+    "api/**/*.ts",
+    "scripts/**/*.ts"
   ],
   "exclude": [
     "node_modules"

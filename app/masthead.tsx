@@ -1,4 +1,7 @@
+'use client';
+import { useCommands } from './application';
 export default function Masthead() {
+  const commands = useCommands();
   return (
     <>
       <a className="skip" href="#main">
@@ -19,7 +22,7 @@ export default function Masthead() {
             文どもへ
           </a>
         </nav>
-        <button id="auth-open" type="button" aria-haspopup="dialog">
+        <button id="auth-open" onClick={commands['auth-open']} type="button" aria-haspopup="dialog">
           入り口
         </button>
         <details id="account-menu" hidden>
@@ -28,12 +31,12 @@ export default function Masthead() {
           </summary>
           <div className="paper">
             <a className="vertical" href="#write">
-              わが文
+              文の管理
             </a>
             <a className="vertical" href="#account">
               名の定め
             </a>
-            <button id="auth-logout" type="button">
+            <button id="auth-logout" onClick={commands['auth-logout']} type="button">
               出づ
             </button>
           </div>
@@ -43,10 +46,10 @@ export default function Masthead() {
             …
           </summary>
           <div className="paper">
-            <button id="posts-refresh" type="button">
+            <button id="posts-refresh" onClick={commands['posts-refresh']} type="button">
               読み直す
             </button>
-            <button id="cloud-refresh" type="button" hidden>
+            <button id="cloud-refresh" onClick={commands['cloud-refresh']} type="button" hidden>
               読み直す
             </button>
             <button id="install-app" type="button" hidden>

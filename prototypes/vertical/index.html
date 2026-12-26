@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Yuji+Mai&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/style.css">
-  <script type="module" src="/app.js"></script>
+  <script type="module" src="/legacy.js"></script>
 </head>
 
 <body>
@@ -29,7 +29,7 @@
     <button id="auth-open" type="button" aria-haspopup="dialog">入り口</button>
     <details id="account-menu" hidden>
       <summary id="account-open" class="vertical">わが名</summary>
-      <div class="paper"><a class="vertical" href="#write">わが文</a><a class="vertical" href="#account">名の定め</a><button
+      <div class="paper"><a class="vertical" href="#write">文の管理</a><a class="vertical" href="#account">名の定め</a><button
           id="auth-logout" type="button">出づ</button></div>
     </details>
     <details id="header-tools">
@@ -100,11 +100,11 @@
         </article>
       </div>
     </section>
-    <section id="drafts-view" class="workspace" aria-labelledby="drafts-heading" hidden>
+    <section id="drafts-view" class="workspace" aria-label="文の管理" hidden>
       <div class="tools">
         <div class="page-heading">
           <div class="page-heading-actions">
-            <h1 id="drafts-heading">わが文</h1><button id="new-draft" class="primary" type="button">新しく書く</button>
+            <button id="new-draft" class="primary" type="button">新しく書く</button>
           </div>
           <p id="drafts-status" class="page-status" role="status"></p>
         </div>
@@ -117,7 +117,7 @@
       <div class="drafts-paper paper">
         <div class="drafts-list-area">
           <p id="empty-drafts" class="list-state">いまだ文なし。「新しく書く」より始むべし。</p>
-          <div id="drafts" tabindex="0" role="region" aria-label="わが文"></div>
+          <div id="drafts" tabindex="0" role="region" aria-label="文の管理"></div>
         </div>
       </div>
     </section>
@@ -141,7 +141,7 @@
 
 
         </div>
-        <button id="tag-open" type="button" aria-controls="tag-form" aria-expanded="false">公開札</button>
+        <button id="tag-open" type="button" aria-controls="tag-window" aria-haspopup="dialog">公開札</button>
 
         <div id="document-info"><a id="public-version" class="vertical" hidden>掲げし文を読む</a>
             <button id="edit-delete" type="button">文を消す</button></div>
@@ -156,7 +156,7 @@
           <div class="format-dock">
             <div id="format-tools" class="paper" role="group" aria-label="文を書く道具">
               <div id="post-actions" class="action-group" role="group" aria-label="文を留むるわざ">
-                <a id="write-back" class="vertical" href="#write">わが文へ</a>
+                <a id="write-back" class="vertical" href="#write">文の管理へ</a>
                 <button id="publish" class="primary" type="button">文を掲ぐ</button>
                 <button id="save" type="button">下書きを留む</button>
               </div>
@@ -187,13 +187,15 @@
             </div>
           </div>
         </div>
-        <form id="tag-form" hidden>
-          <textarea id="tag-input" aria-label="札の名" aria-describedby="tag-error" rows="1"></textarea>
-          <button id="tag-add" type="submit" class="primary">札を添ふ</button>
-          <div id="tag-items" role="group" aria-label="公開札"></div>
-          <button type="button" id="tag-close">閉づ</button>
-          <p id="tag-error" role="alert" hidden></p>
-        </form>
+        <dialog id="tag-window" class="paper" aria-label="公開札">
+          <form id="tag-form">
+            <textarea id="tag-input" aria-label="札の名" aria-describedby="tag-error" rows="1"></textarea>
+            <button id="tag-add" type="submit" class="primary">札を添ふ</button>
+            <div id="tag-items" role="group" aria-label="公開札"></div>
+            <button type="button" id="tag-close">閉づ</button>
+            <p id="tag-error" role="alert" hidden></p>
+          </form>
+        </dialog>
         <p id="body-help" class="sr-only">文は右より左へ続く。今のことばは %%ことば%% と囲むべし。一囲みは五十字まで。</p>
         <div id="editor-fields" class="paper">
           <div class="editor-field title-field">
@@ -219,7 +221,7 @@
             <div id="preview-body" class="prose"></div>
           </article>
           <p id="empty-preview" class="help" hidden>文をしるさば、ここに見ゆ。</p>
-          <div id="issues" aria-label="書きざまの疑ひ"></div>
+          <div id="issues" role="group" aria-label="書きざまの疑ひ"></div>
 
         </section>
       </div>

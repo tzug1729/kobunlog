@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { prepare, assertSplit, trainBaseline, jevRequest, queryJev, summarize } from '../evaluation/classifier.mjs';
-import { fixtures } from '../evaluation/fixtures.mjs';
+import { prepare, assertSplit, trainBaseline, jevRequest, queryJev, summarize } from '../evaluation/classifier.ts';
+import { fixtures } from '../evaluation/fixtures.ts';
 
 const apiResult = { model: 'jev-1.14.0', answers: { classical: { type: 'choice', choice: 'classical', confidence: 0.8,
   probabilities: { classical: 0.8, other: 0.1, uncertain: 0.1 } } }, usage: { input_tokens: 100, output_tokens: 10 } };

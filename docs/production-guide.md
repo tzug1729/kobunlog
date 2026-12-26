@@ -4,13 +4,13 @@
 
 ## 1. 今の構成
 
-Next.js App Router、React、TypeScriptと既存のES Modulesを使う。APIは `app/api/[route]/route.ts`、管理画面の書き換えは `next.config.ts` が担当する。
+Next.js App Router、React、TypeScriptと共通のES Modulesを使う。APIは `app/api/[route]/route.ts`、管理画面は `app/admin/` 配下のページが担当する。
 
 | Vercel設定 | 値 |
 | --- | --- |
 | Framework Preset | Next.js |
 | Root Directory | リポジトリのルート |
-| Build Command | npm run build:next |
+| Build Command | npm run build |
 | Output Directory | .next |
 | Node.js | 26.x |
 
@@ -46,11 +46,13 @@ AuthenticationでEmail認証とメール確認を有効にする。登録名は�
 ```sh
 npm test
 npm run check
+npm run lint
+npm run typecheck
 npm run build
 npm run verify-public
 ```
 
-型検査・リンター・フォーマッターは未導入。`check`はJS構文検査。失敗したまま公開へ進まない。
+Next.js部分はTypeScriptとESLintで検査し、必要に応じて `npm run format` で整形する。`check`はJS構文検査。失敗したまま公開へ進まない。
 
 まだGit管理していない場合だけ、リポジトリ内で次を実行する。
 

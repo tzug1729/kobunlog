@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { passwordRequirements, mergeIssueRanges, isAssessmentWarning, isPublicationApproved, displayNameInput, emailInput, createSaveFeedback } from '../prototypes/vertical/content.js';
+import { passwordRequirements, mergeIssueRanges, isAssessmentWarning, isPublicationApproved, displayNameInput, emailInput, createSaveFeedback } from '../shared/content.ts';
 
 test('登録条件は長さ・英字・数字をそれぞれ判定する', () => {
   assert.deepEqual(passwordRequirements('abcdefgh'), { length: true, letter: true, number: false, characters: true });

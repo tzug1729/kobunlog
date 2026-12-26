@@ -1,4 +1,7 @@
+'use client';
+import { useCommands } from './application';
 export default function DraftDialogs() {
+  const commands = useCommands();
   return (
     <>
       {' '}
@@ -7,10 +10,12 @@ export default function DraftDialogs() {
           <p className="vertical" id="leave-question">
             改めかけのものを捨つるか。
           </p>
-          <button id="stay" autoFocus>
+          <button id="stay" onClick={commands['stay']} autoFocus>
             書きつづく
           </button>
-          <button id="discard-edit">捨つ</button>
+          <button id="discard-edit" onClick={commands['discard-edit']}>
+            捨つ
+          </button>
         </div>
       </dialog>
       <dialog
@@ -30,10 +35,10 @@ export default function DraftDialogs() {
             <p id="delete-status" className="vertical" role="status"></p>
           </div>
           <div className="delete-actions">
-            <button id="delete-cancel" type="button" autoFocus>
+            <button id="delete-cancel" onClick={commands['delete-cancel']} type="button" autoFocus>
               取りやむ
             </button>
-            <button id="delete-confirm" type="button" disabled>
+            <button id="delete-confirm" onClick={commands['delete-confirm']} type="button">
               消す
             </button>
           </div>

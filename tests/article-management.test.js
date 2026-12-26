@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createBackendHandler } from '../server/backend.mjs';
-import { formatCount } from '../prototypes/vertical/content.js';
+import { createBackendHandler } from '../server/backend.ts';
+import { formatCount } from '../shared/content.ts';
 
 const origin = 'https://example.test';
 const owner = '11111111-1111-4111-8111-111111111111';
