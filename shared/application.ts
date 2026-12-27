@@ -323,7 +323,9 @@ export function mountApplication(view: View | null = null) {
   }
 
   let noticeTimer: ReturnType<typeof setTimeout> | undefined;
+  let loadingNotice: string | null = null;
   function notifyReader(message: string) {
+    loadingNotice = null;
     const dialog = document.querySelector('dialog[open]');
     if (view) {
       view.notice({ message, dialog });
@@ -340,7 +342,7 @@ export function mountApplication(view: View | null = null) {
       Math.max(3600, message.length * 200),
     );
   }
-  // Errors, progress and empty states stay with the affected controls.
+  // Errors and empty states stay with the affected controls.
   if (!view) {
     const dismiss = () => {
       clearTimeout(noticeTimer);
@@ -584,6 +586,7 @@ export function mountApplication(view: View | null = null) {
           title: post.title,
           author: post.author_name,
           date: formatJapaneseDate(post.published_at),
+          tags: post.tags || [],
           reactions: listReactions(post),
         })),
         tags,
@@ -658,30 +661,65 @@ export function mountApplication(view: View | null = null) {
   let postsVersion = 0;
   let postsLoaded = false;
   let displayedPostId: string | null = null;
+  const loadingTimers = new Map<string, ReturnType<typeof setTimeout>>();
   function pageStatus(id: string, message: string, error = false) {
+    if (loadingNotice === id) {
+      loadingNotice = null;
+      if (view) view.notice(null);
+      else $('scroll-notice').hidden = true;
+    }
+    clearTimeout(loadingTimers.get(id));
+    loadingTimers.delete(id);
     const el = $(id);
+    if (
+      !error &&
+      [
+        '分類を読みつつ…',
+        '文を読みつつ…',
+        '文どもを読みつつ…',
+        '読み直しつつ…',
+        '下書きを読み直しつつ…',
+      ].includes(message)
+    ) {
+      const progress = message;
+      loadingTimers.set(
+        id,
+        setTimeout(() => {
+          if (
+            !signal.aborted &&
+            !el.closest('[hidden]') &&
+            $('account-window').hidden &&
+            !document.querySelector('dialog[open]')
+          ) {
+            notifyReader(progress);
+            loadingNotice = id;
+          }
+        }, 300),
+      );
+      message = '';
+    }
     if (
       !error &&
       ['読み直したり。', '文を消したり。', '下書きを読み直したり。'].includes(message)
     ) {
-      if (!el.closest('[hidden]')) notifyReader(message);
+      if (!el.closest('[hidden]') && $('account-window').hidden) notifyReader(message);
       message = '';
     }
     el.textContent = message;
     el.dataset.state = error ? 'error' : '';
   }
   let authorAnchor = '';
-  async function loadPublicPosts(append = false) {
+  async function loadPublicPosts(append = false, refresh = false) {
     const offset = append === true ? (nextOffset ?? 0) : 0;
     const active = filters.q || filters.tag || filters.saved;
     $('clear-filter').disabled =
       !active && !authorAnchor && !$('find-word').value && !$('find-tag').value;
     $('bookmarks').setAttribute('aria-pressed', String(!!filters.saved));
     const version = ++postsVersion;
-    const reopening = postsLoaded && append === true;
+
     $('articles').setAttribute('aria-busy', 'true');
     if (!postsLoaded) $('empty-posts').hidden = true;
-    pageStatus('posts-status', postsLoaded ? '読み直しつつ…' : '文どもを読みつつ…');
+    pageStatus('posts-status', refresh ? '読み直しつつ…' : '文どもを読みつつ…');
     try {
       const ids = bookmarks();
       const params = new URLSearchParams();
@@ -727,7 +765,7 @@ export function mountApplication(view: View | null = null) {
           : '掲げし文、いまだなし。「書く」より始むべし。';
       $('empty-posts').hidden = publicPosts.length > 0 || nextOffset !== null;
       if (offset && !result.posts.length && nextOffset === null) notifyReader('ここまで');
-      pageStatus('posts-status', reopening ? '読み直したり。' : '');
+      pageStatus('posts-status', refresh ? '読み直したり。' : '');
     } catch {
       if (version === postsVersion)
         pageStatus(
@@ -747,13 +785,13 @@ export function mountApplication(view: View | null = null) {
     $('posts-refresh').setAttribute('aria-busy', 'true');
     try {
       const id = /^#read-([a-f0-9-]{36})$/i.exec(location.hash)?.[1];
-      await (id ? loadPost(id) : loadPublicPosts());
+      await (id ? loadPost(id, true) : loadPublicPosts(false, true));
     } finally {
       $('posts-refresh').disabled = false;
       $('posts-refresh').setAttribute('aria-busy', 'false');
     }
   });
-  async function loadPost(id: string) {
+  async function loadPost(id: string, refresh = false) {
     const version = ++readingVersion;
     const reopening = displayedPostId === id;
     const previousScroll = reopening ? $('reading').scrollLeft : 0;
@@ -793,7 +831,7 @@ export function mountApplication(view: View | null = null) {
       $('reading').scrollLeft = previousScroll;
       document.title = post.title + ' — 古文録';
       if ((await loadReactions(id)) && version === readingVersion)
-        pageStatus('read-status', reopening ? '読み直したり。' : '');
+        pageStatus('read-status', refresh || reopening ? '読み直したり。' : '');
     } catch (error) {
       if (version !== readingVersion || location.hash !== '#read-' + id) return;
       const deleted = errorCode(error) === 'post-deleted';
@@ -1933,13 +1971,18 @@ export function mountApplication(view: View | null = null) {
     'invalid-email': '宛てには半角の英字・数字と @ . + などのしるしを記すべし。',
     'same-email': '今と同じ宛てなり。',
     'code-required': '便りの確かめは期限切れ、または使ひ済みなり。改めて便りを送るべし。',
-    'invalid-link': 'この便りを確かめ得ず。便りを求めし窓にて開くか、便りを送り直すべし。',
+    'invalid-link':
+      'この便りを確かめ得ず。同じブラウザーにて最新の便りを開くか、便りを送り直すべし。',
     'invalid-code': '数が違ふか、期限過ぎたり。便りを確かむべし。',
     'code-send-failed': '確かめの便りを送り得ず。時を置きて試むべし。',
+    'same-password': '今の合ひことばと同じなり。便りを送り直し、異なるものを選ぶべし。',
+    'password-policy':
+      '合ひことばの定めに合はず。便りを送り直し、大文字・小文字・数字を交へて長めに記すべし。',
+    'password-rate-limit': '試み多し。しばし待ちて便りを送り直すべし。',
     'password-change-failed': '合ひことばを改め得ず。便りを送り直し、改めて確かむべし。',
     'email-change-failed': '宛てを改め得ず。確かめの便りと宛てを見返すべし。',
     'profiles-unavailable': '名を留むる仕組み、いまだ整はず。預かる者に告ぐべし。',
-    'weak-password': '八つ以上とし、半角の英字と数字 を交ふべし。',
+    'weak-password': '八つ以上とし、半角の英字と数字を交ふべし。',
     'auth-failed': '入り得ず。宛てと合ひことば、便りの確かめを見返すべし。',
     'invalid-credentials': '宛てと八字以上の合ひことばを記すべし。',
     'auth-limit': '入り口、今は混み合へり。しばし待つべし。',
@@ -2046,11 +2089,11 @@ export function mountApplication(view: View | null = null) {
     renderDraftDetails();
     return true;
   }
-  async function changeUser(user: User | null, navigate = true) {
+  async function changeUser(user: User | null, navigate = true, loadDrafts = true) {
     if ((currentUser?.id || null) === (user?.id || null)) {
       currentUser = user;
       renderDrafts();
-      if (user) await fetchCloudDrafts();
+      if (user && loadDrafts) await fetchCloudDrafts();
       return;
     }
     if (pendingSaves.size) await Promise.all(pendingSaves.values());
@@ -2092,7 +2135,7 @@ export function mountApplication(view: View | null = null) {
     $('cloud-state').textContent = '';
     renderDrafts();
     if (navigate) location.hash = '#write';
-    if (user) await fetchCloudDrafts();
+    if (user && loadDrafts) await fetchCloudDrafts();
   }
   const authWindow = $('auth-window');
   let sessionRestored = false;
@@ -2168,15 +2211,19 @@ export function mountApplication(view: View | null = null) {
     authBusy = true;
     $('auth-refresh').disabled = true;
     $('auth-refresh').setAttribute('aria-busy', 'true');
-    authStatus('読み直しつつ…');
+    authStatus('');
+    notifyReader('読み直しつつ…');
     try {
       const result = await cloudRequest<SessionInfo>('/api/auth');
       if (result.user) {
         await changeUser(result.user, false);
         authBusy = false;
         closeAuth();
-      } else authStatus('入り口を読み直したり。', 'saved');
+      }
+      notifyReader('入り口を読み直したり。');
     } catch (error) {
+      if (view) view.notice(null);
+      else $('scroll-notice').hidden = true;
       authStatus(cloudMessage(error), 'error');
     } finally {
       authBusy = false;
@@ -2225,7 +2272,7 @@ export function mountApplication(view: View | null = null) {
           body: JSON.stringify({ action: 'password-forgot', email }),
         });
         authStatus(
-          'すでに名を記したる人には、便りの届くべし。十分のうちに、この窓にて便りの道しるべを開き給へ。',
+          'すでに名を記したる人には、便りの届くべし。十分のうちに、同じブラウザーにて最新の便りの道しるべを開き給へ。',
           'saved',
         );
       } catch (error) {
@@ -2405,10 +2452,13 @@ export function mountApplication(view: View | null = null) {
     $('account-password').parentElement!.hidden = phase !== 'new';
     $('account-instructions').hidden = phase === 'new';
     syncPasswordAvailability();
+    $('account-password').placeholder = phase === 'new' ? '' : '••••••••';
     $('account-password').value = '';
     $('account-password').type = 'password';
     $('account-password-toggle').hidden = phase !== 'new';
     $('account-password-toggle').textContent = '見る';
+    $('account-password-toggle').setAttribute('aria-pressed', 'false');
+    $('account-password').setAttribute('aria-invalid', 'false');
     $('account-password-label').textContent = '合ひことば';
     $('account-password-action').textContent =
       phase === 'new' ? '改む' : phase === 'waiting' ? '送り直す' : '便りを送る';
@@ -2437,7 +2487,15 @@ export function mountApplication(view: View | null = null) {
         body: JSON.stringify({ action, ...values }),
       });
     } catch (error) {
-      if (['code-required', 'password-change-failed'].includes(errorCode(error)))
+      if (
+        [
+          'code-required',
+          'password-change-failed',
+          'same-password',
+          'password-policy',
+          'password-rate-limit',
+        ].includes(errorCode(error))
+      )
         passwordStage('start');
       accountStatus(cloudMessage(error), 'error');
       return null;
@@ -2449,6 +2507,8 @@ export function mountApplication(view: View | null = null) {
         node.disabled = false;
       syncPasswordAvailability();
       $('account-window').setAttribute('aria-busy', 'false');
+      if (action === 'password' && passwordPhase === 'start' && !accountPage.hidden)
+        $('account-password-action').focus();
     }
   }
   let accountReturn = '#list';
@@ -2459,6 +2519,7 @@ export function mountApplication(view: View | null = null) {
 
   function showAccountField(field: AccountField | '' = '') {
     const previous = accountField;
+    $('account-close').hidden = Boolean(field);
     accountField = field;
     passwordStage('start');
     accountStatus('');
@@ -2562,7 +2623,10 @@ export function mountApplication(view: View | null = null) {
     if (canLeaveAccount(() => showAccountField())) showAccountField();
   });
   command('account-close', 'click', closeAccount);
-  command('account-refresh', 'click', refreshAccount);
+  command('account-refresh', 'click', async () => {
+    await refreshAccount();
+    if (!accountPage.hidden && !$('account-options').hidden) notifyReader('読み直したり。');
+  });
   for (const menu of [$('account-menu'), $('header-tools')]) {
     listen(document, 'click', (event) => {
       if (
@@ -2613,17 +2677,35 @@ export function mountApplication(view: View | null = null) {
       );
     }
   });
+  for (const [input, button] of [
+    ['account-name', 'account-rename'],
+    ['account-email', 'account-email-save'],
+    ['account-password', 'account-password-action'],
+  ] as const) {
+    listen($(input), 'keydown', (event) => {
+      if (event.key !== 'Enter' || event.isComposing || event.keyCode === 229) return;
+      event.preventDefault();
+      if (!event.repeat) $(button).click();
+    });
+  }
   command('account-password-action', 'click', async () => {
+    if (accountField !== 'password' || accountBusy) return;
     if (passwordPhase !== 'new') {
       const result = await accountAction('password-link');
-      if (result) {
+      if (result?.linkSent === true) {
         passwordStage('waiting');
-        accountStatus('確かめの便りを送りたり。同じ窓にて便りの道しるべを開くべし。', 'saved');
-      }
+        accountStatus(
+          '確かめの便りを送りたり。同じブラウザーにて最新の便りの道しるべを開くべし。',
+          'saved',
+        );
+      } else if (result) accountStatus(cloudErrors['code-send-failed'], 'error');
       return;
     }
     const password = $('account-password').value;
+    $('account-password').setAttribute('aria-invalid', 'false');
     if (!Object.values(passwordRequirements(password)).every(Boolean)) {
+      $('account-password').setAttribute('aria-invalid', 'true');
+      $('account-password').focus();
       accountStatus(
         '合ひことばは半角の英字・数字のみ。八つ以上とし、よその国の字と数を交ふべし。',
         'error',
@@ -2631,9 +2713,12 @@ export function mountApplication(view: View | null = null) {
       return;
     }
     const result = await accountAction('password', { password });
-    if (result) {
+    if (result?.changed === true) {
       showAccountField();
       accountStatus('合ひことばを改めたり。', 'saved');
+    } else if (result) {
+      passwordStage('start');
+      accountStatus(cloudErrors['password-change-failed'], 'error');
     }
   });
   async function completePasswordLink() {
@@ -2644,13 +2729,20 @@ export function mountApplication(view: View | null = null) {
     window.history.replaceState(null, '', url.pathname + '#list');
     try {
       if (!code) throw new Error('invalid-link');
-      await cloudRequest<{ verified: boolean }>('/api/account', {
+      const verification = await cloudRequest<{ verified: boolean }>('/api/account', {
         method: 'POST',
         body: JSON.stringify({ action: 'password-verify', code }),
       });
-      await restoreSession();
-      if (!currentUser) throw new Error('invalid-link');
+      if (verification.verified !== true) throw new Error('invalid-link');
+      // Read the identity from the newly issued session before enabling a change.
+      const { user } = await cloudRequest<{ user: User }>('/api/account');
+      if (!user?.id) throw new Error('invalid-link');
+      await changeUser(user, false, false);
+      sessionRestored = true;
     } catch (error) {
+      if (signal.aborted) return;
+      await restoreSession();
+      sessionRestored = true;
       route(false);
       if (currentUser) notifyReader(cloudMessage(error));
       else openAuth(cloudMessage(error));
@@ -2658,18 +2750,22 @@ export function mountApplication(view: View | null = null) {
     }
     accountReturn = '#write';
     window.history.replaceState(null, '', '/#account');
-    await openAccount();
+    accountPage.hidden = false;
     route(false);
     if (accountPage.hidden) return;
+    void fetchCloudDrafts().catch((error) =>
+      pageStatus('drafts-status', cloudMessage(error), true),
+    );
     $('account-refresh').hidden = true;
     showAccountField('password');
     passwordStage('new');
-    accountStatus('便りを確かめたり。五分のうちに新たなる合ひことばを記すべし。', 'saved');
+    accountStatus('五分以内に、英字と数字を交へ八字以上。', 'saved');
     $('account-password').focus();
   }
   command('account-password-toggle', 'click', () => {
     const show = $('account-password').type === 'password';
     $('account-password').type = show ? 'text' : 'password';
+    $('account-password-toggle').setAttribute('aria-pressed', String(show));
     $('account-password-toggle').textContent = show ? '隠す' : '見る';
   });
 
@@ -2680,10 +2776,7 @@ export function mountApplication(view: View | null = null) {
     pageStatus('drafts-status', '下書きを読み直しつつ…');
     try {
       if (currentUser) {
-        if (
-          (await fetchCloudDrafts()) &&
-          $('drafts-status').textContent === '下書きを読み直しつつ…'
-        ) {
+        if ((await fetchCloudDrafts()) && !$('drafts-status').textContent) {
           pageStatus('drafts-status', '下書きを読み直したり。');
         }
       } else {
@@ -3488,12 +3581,18 @@ export function mountApplication(view: View | null = null) {
     }
   });
   route(false);
-  restoreSession().then(() => {
-    if (signal.aborted) return;
-    sessionRestored = true;
-    if (new URL(location.href).searchParams.get('recovery') === '1') return completePasswordLink();
-    route(false);
-  });
+  if (new URL(location.href).searchParams.get('recovery') === '1') {
+    // Do not refresh an old session while exchanging a one-time code.
+    queueMicrotask(() => {
+      if (!signal.aborted) void completePasswordLink();
+    });
+  } else {
+    restoreSession().then(() => {
+      if (signal.aborted) return;
+      sessionRestored = true;
+      route(false);
+    });
+  }
   loadPublicPosts();
 
   // Let sticky navigation and anchor targets track the actual wrapped header.
@@ -3508,7 +3607,7 @@ export function mountApplication(view: View | null = null) {
   const headerResize = new ResizeObserver(syncHeaderHeight);
   headerResize.observe(siteHeader);
 
-  async function showCategories() {
+  async function showCategories(refresh = false) {
     const panel = $('categories-view');
     const form = $('cat-form');
     const status = $('cat-status');
@@ -3538,19 +3637,22 @@ export function mountApplication(view: View | null = null) {
     add.disabled = true;
     reload.disabled = false;
     reload.hidden = true;
-    reload.onclick = showCategories;
+    reload.onclick = () => showCategories(true);
     if (!owner) {
       status.textContent = sessionRestored ? '先に入るべし。' : '名を確かめつつ…';
       return;
     }
-    status.textContent = '分類を読みつつ…';
+    pageStatus('cat-status', refresh ? '読み直しつつ…' : '分類を読みつつ…');
     type Category = { id: string; name: string; draftIds: string[]; revision?: number };
     type CategoryData = { categories: Category[]; drafts: { id: string; title: string }[] };
     let data: CategoryData;
     try {
       data = await cloudRequest<CategoryData>('/api/categories');
     } catch (error) {
-      if (current()) reload.hidden = false;
+      if (current()) {
+        reload.hidden = false;
+        pageStatus('cat-status', '');
+      }
       if (current())
         status.textContent =
           errorCode(error) === 'login-required'
@@ -3559,6 +3661,7 @@ export function mountApplication(view: View | null = null) {
       return;
     }
     if (!current()) return;
+    pageStatus('cat-status', refresh ? '読み直したり。' : '');
 
     function render(message = '') {
       categoryChanged = () => false;
@@ -3732,6 +3835,7 @@ export function mountApplication(view: View | null = null) {
   if (view) view.commands(commands);
   return () => {
     lifetime.abort();
+    for (const timer of loadingTimers.values()) clearTimeout(timer);
     postsVersion++;
     readingVersion++;
     reactionVersion++;

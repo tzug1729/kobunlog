@@ -7,6 +7,7 @@ type Entry = {
   title: string;
   author: string;
   date: string;
+  tags: string[];
   reactions: { image: string; label: string; count: string }[];
 };
 export type CatalogueState = {
@@ -45,6 +46,20 @@ export default function Catalogue() {
         >
           {data?.posts.map((post) => (
             <article key={post.id} className="article-row">
+              {!!post.tags?.length && (
+                <div className="tag-list" role="group" aria-label={post.title + 'の公開札'}>
+                  {post.tags.map((tag) => (
+                    <button
+                      type="button"
+                      key={tag}
+                      aria-label={tag + 'の文を探す'}
+                      onClick={() => data?.select(tag)}
+                    >
+                      {tag}
+                    </button>
+                  ))}
+                </div>
+              )}
               <a className="article-link" href={'#read-' + post.id}>
                 <div className="article-title">
                   {post.reactions.length > 0 && (

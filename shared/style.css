@@ -1707,3 +1707,107 @@ html:has(dialog[open]) { overflow: hidden; }
   :is(button[aria-pressed=true], a[aria-current=page]) { border: 2px solid Highlight; }
   :focus-visible { outline-color: Highlight; }
 }
+
+/* Keep the title rail and editing actions aligned as the selected field changes. */
+#account-window {
+  width: min(34rem, 100%);
+  min-height: min(29rem, 75svh);
+  padding: clamp(14px, 3vw, 28px);
+  gap: clamp(10px, 3vw, 28px);
+  justify-content: flex-start;
+  flex-direction: row;
+  direction: rtl;
+}
+#account-window > * { direction: ltr; }
+#account-window header {
+  align-self: stretch;
+  grid-template-rows: max-content 1fr;
+  padding-left: clamp(8px, 2vw, 20px);
+  border-left: 1px solid var(--separator);
+}
+#account-close { align-self: end; }
+#account-window button, #account-options a, #auth-window button {
+  writing-mode: vertical-rl;
+  text-orientation: upright;
+  direction: ltr;
+  white-space: nowrap;
+  width: 44px;
+  min-height: 44px;
+  padding: 10px 6px;
+  line-height: 1.6;
+  text-align: center;
+}
+#account-options, #account-editor {
+  flex: 1;
+  min-width: 0;
+  justify-content: space-evenly;
+  gap: clamp(6px, 1vw, 14px);
+}
+#account-options :is(button,a) {
+  text-align: start;
+  white-space: normal;
+  overflow: auto;
+  flex: none;
+  max-height: min(22rem, 55svh);
+}
+#account-options button { overflow-wrap: anywhere; }
+#account-editor { display: grid; grid-template-columns: 44px 44px minmax(58px, 1fr); gap: 12px; align-self: stretch; }
+#account-editor .credential-column { display: contents; }
+#account-editor .credential-heading { display: contents; }
+#account-editor label { grid-column: 3; grid-row: 1; justify-self: center; }
+#account-editor :is(.credential-input, #account-instructions) {
+  grid-column: 3;
+  grid-row: 1;
+  margin: 7.4em auto 0;
+}
+#account-instructions { max-height: 15em; }
+#account-editor .credential-heading button { grid-area: 1 / 2; color: var(--accent); border-color: currentColor; }
+#account-cancel { grid-area: 1 / 1; }
+#account-editor .credential-foot { grid-area: 1 / 2; margin-top: 8em; height: auto; }
+#account-status:not(:empty) { flex: none; max-width: min(5em, 16vw); overflow-x: auto; }
+#account-status[data-state=error] { border-right: 1px solid currentColor; padding-right: 4px; }
+#account-window :is(button,a):hover, #auth-window button:hover { color: var(--accent); border-color: currentColor; }
+@media (max-width: 480px) {
+  #account-window { gap: 8px; padding: 12px 8px; }
+  #account-window header { padding-left: 6px; }
+  #account-editor { grid-template-columns: 44px 44px minmax(58px, 1fr); gap: 8px; }
+  #account-window button, #account-options a { width: 44px; padding-inline: 8px; }
+  #account-options { gap: 4px; }
+  #account-instructions { max-height: 17em; }
+}
+
+/* Independent links let readers filter without opening the article. */
+#articles .article-row { position: relative; }
+#articles .article-row > .tag-list {
+  display: flex;
+  position: absolute;
+  inset: 9% 7% 9% auto;
+  width: 42px;
+  overflow-x: hidden;
+  flex-direction: column;
+  gap: 5px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  align-items: center;
+}
+#articles .tag-list button {
+  writing-mode: vertical-rl;
+  flex: none;
+  font-size: 15px;
+  min-width: 0;
+  width: 100%;
+  max-height: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 5px 3px;
+  line-height: 1.45;
+  border-top-width: 2px;
+}
+#articles .tag-list button:focus-visible { outline-offset: -2px; }
+#articles .article-row:has(.tag-list) .article-link { padding-right: calc(7% + 46px); padding-left: 18%; }
+#articles .article-row:has(.tag-list) .article-title { gap: 2px; }
+@container (max-width: 320px) {
+  #articles .article-row:has(.tag-list) .article-title .article-dates { display: none; }
+}

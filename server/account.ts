@@ -179,7 +179,13 @@ export async function handleAccount({
       token: auth.token,
       body: { password: input.password },
     });
-    if (!result.ok) return respond(400, { error: 'password-change-failed' });
+    if (!result.ok) {
+      const code = result.data?.error_code ?? result.data?.code;
+      if (code === 'same_password') return respond(400, { error: 'same-password' });
+      if (code === 'weak_password') return respond(400, { error: 'password-policy' });
+      if (result.status === 429) return respond(429, { error: 'password-rate-limit' });
+      return respond(400, { error: 'password-change-failed' });
+    }
     return respond(200, { changed: true });
   }
   return respond(400, { error: 'invalid-input' });

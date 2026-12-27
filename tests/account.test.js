@@ -149,3 +149,33 @@ test('再設定の便りで未登録の宛てを知らせない',async()=>{
  const handler=setup(()=>Response.json({error:'unknown'},{status:422}));
  assert.deepEqual(await (await handler(request({action:'password-forgot',email},false))).json(),{linkSent:true});
 });
+
+test('確認リンクから届いたセッションで一度だけ合ひことばを変更できる',async()=>{
+ let hash;
+ const token='recovered.access.token';
+ const handler=setup(async(url,init)=>{
+   const body=JSON.parse(init.body);
+   if(url.includes('grant_type=pkce')) return Response.json({user:{id,email},access_token:token,refresh_token:'new-refresh'});
+   if(url.endsWith('/kobunlog_password_proof')){
+     if(body.p_action==='verify'){hash=body.p_session;return Response.json(true);}
+     const ok=body.p_session===hash;
+     if(ok) hash=null;
+     return Response.json(ok);
+   }
+   assert.ok(url.endsWith('/auth/v1/user'));
+   assert.equal(init.headers.Authorization,'Bearer '+token);
+   return Response.json({id,email});
+ });
+ const result=await handler(request({action:'password-verify',code:'test-auth-code'}));
+ const session=result.headers.getSetCookie().find(v=>v.startsWith('kobunlog_session=')).split(';')[0];
+ const submit=()=>{const req=request({action:'password',password:'Different123'});req.headers.set('cookie',session);return handler(req);};
+ assert.equal((await submit()).status,200);
+ assert.equal((await submit()).status,403);
+});
+test('変更時の同一パスワード・強度・送信制限を区別し外部の詳細は返さない',async()=>{
+ for(const [status,error_code,expected] of [[422,'same_password','same-password'],[422,'weak_password','password-policy'],[429,'over_request_rate_limit','password-rate-limit']]){
+   const handler=setup(async url=>url.endsWith('/kobunlog_password_proof')?Response.json(true):Response.json({error_code,msg:'private'},{status}));
+   const result=await handler(request({action:'password',password:'Different123'}));
+   assert.deepEqual(await result.json(),{error:expected});
+ }
+});

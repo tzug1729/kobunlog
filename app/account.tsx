@@ -229,7 +229,7 @@ export default function Account() {
               </button>
             </div>
             <p id="account-instructions" className="vertical">
-              確かめの便りを送り、同じ窓にて道しるべを開き、新たなる合ひことばを定む。
+              確かめの便りを送り、同じブラウザーにて道しるべを開き、新たなる合ひことばを定む。
             </p>
             <div className="credential-input" hidden>
               <input
@@ -237,6 +237,9 @@ export default function Account() {
                 className="latin-vertical"
                 type="password"
                 autoComplete="new-password"
+                aria-describedby="account-status"
+                autoCapitalize="none"
+                spellCheck={false}
                 maxLength={256}
                 readOnly
                 disabled
@@ -247,6 +250,8 @@ export default function Account() {
             <div className="credential-foot">
               <button
                 id="account-password-toggle"
+                aria-controls="account-password"
+                aria-pressed="false"
                 onClick={commands['account-password-toggle']}
                 type="button"
                 hidden

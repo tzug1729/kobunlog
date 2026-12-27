@@ -320,3 +320,52 @@ test('書式の取り消しは本文の選択方向を保ち、題では無効�
   assert.equal(body.value,draft.body);
   assert.deepEqual([body.selectionStart,body.selectionEnd,body.selectionDirection],[0,2,'backward']);
 });
+
+test('一覧の再読み込みは進捗と完了を巻物だけに出す',async t=>{
+ const {get,w}=await page(t,'#list');
+ let finish;
+ w.fetch=()=>new Promise(resolve=>{finish=resolve;});
+ get('posts-refresh').click();
+ await new Promise(resolve=>setTimeout(resolve,360));
+ assert.equal(get('posts-status').textContent,'');
+ assert.equal(get('notice-text').textContent,'読み直しつつ…');
+ finish(Response.json({posts:[]}));
+ await settle();
+ assert.equal(get('notice-text').textContent,'読み直したり。');
+ assert.equal(get('posts-status').textContent,'');
+});
+test('合ひことばの入力ミスを訂正し変換確定と送信を区別できる',async t=>{
+ const {get,w,calls}=await page(t,'?recovery=1&code=test-auth-code',false);
+ await settle();
+ assert.equal(calls.filter(c=>c.url==='/api/account')[0].body.action,'password-verify');
+ const field=get('account-password');
+ field.value='x';
+ get('account-password-action').click();
+ assert.equal(field.getAttribute('aria-invalid'),'true');
+ assert.equal(field.disabled,false);
+ field.value='Corrected123';
+ get('account-password-toggle').click();
+ assert.equal(field.type,'text');
+ field.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Enter',isComposing:true}));
+ assert.equal(calls.some(c=>c.body?.action==='password'),false);
+ field.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Enter'}));
+ await settle();
+ assert.equal(calls.filter(c=>c.body?.action==='password').length,1);
+ assert.equal(field.value,'');
+ assert.equal(field.type,'password');
+ assert.equal(get('account-close').hidden,false);
+});
+
+test('変更が拒否されたら秘密を消し、便りの再送へ戻す',async t=>{
+ const {get,w}=await page(t,'?recovery=1&code=test-auth-code',false);
+ await settle();
+ w.fetch=async()=>Response.json({error:'same-password'},{status:400});
+ get('account-password').value='Example123';
+ get('account-password-action').click();
+ await settle();
+ assert.equal(get('account-password').value,'');
+ assert.equal(get('account-password').disabled,true);
+ assert.match(get('account-status').textContent,/同じ/);
+ assert.equal(get('account-password-action').textContent,'便りを送る');
+ assert.equal(w.document.activeElement,get('account-password-action'));
+});

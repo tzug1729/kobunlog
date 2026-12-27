@@ -60,7 +60,7 @@ test('Reactの目次は公開記事と札を描き、札の選択と解除を伝
   assert.equal(mounts,1);
   const selected = [];
   const detail = {
-    posts:[{id:'example',title:'春の記',author:'紫',date:'三月',reactions:[{image:'/reactions/aware.png',label:'あはれ',count:'一'}]}],
+    posts:[{id:'example',tags:['季節'],title:'春の記',author:'紫',date:'三月',reactions:[{image:'/reactions/aware.png',label:'あはれ',count:'一'}]}],
     tags:['日記'],active:'日記',select:tag=>selected.push(tag)
   };
   await act(() => view.catalogue(detail));
@@ -71,7 +71,10 @@ test('Reactの目次は公開記事と札を描き、札の選択と解除を伝
   assert.equal(document.querySelector('.article-title .reaction-counts').textContent,'一');
   document.querySelector('[aria-pressed=true]').click();
   document.querySelector('#shelf-tags button').click();
-  assert.deepEqual(selected,['日記','']);
+  const tag = document.querySelector('.tag-list button');
+  assert.equal(tag.closest('a'),null);
+  tag.click();
+  assert.deepEqual(selected,['日記','','季節']);
   await act(() => root.render(null));
   assert.equal(disposals,1);
 });
