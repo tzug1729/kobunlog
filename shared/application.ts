@@ -86,7 +86,7 @@ export function mountApplication(view: View | null = null) {
   }
   // The two renderers share form controls and native dialog IDs.
   type ControlIds = {
-    a: 'drafts-back' | 'read-back' | 'read-author' | 'public-version' | 'write-back';
+    a: 'drafts-back' | 'read-back' | 'read-author' | 'write-back';
     button:
       | 'auth-open'
       | 'auth-logout'
@@ -111,8 +111,6 @@ export function mountApplication(view: View | null = null) {
       | 'edit-delete'
       | 'publish'
       | 'save'
-      | 'focus-mode'
-      | 'parallel-mode'
       | 'undo'
       | 'redo'
       | 'tag-add'
@@ -240,7 +238,6 @@ export function mountApplication(view: View | null = null) {
     if (signal.aborted) return;
     $('save').textContent = '下書きを留む';
     $('save').dataset.state = state;
-    if (state === 'error') setFocusMode(false);
 
     const quiet = !state && (message === '未保存' || message === '文、まだ留めず。');
     $('save').classList.toggle('unsaved', quiet);
@@ -1494,8 +1491,6 @@ export function mountApplication(view: View | null = null) {
   function renderDraftDetails() {
     const draft = draftStore.drafts.find((item) => item.id === activeDraftId);
     const published = draft?.publishedPostId;
-    $('public-version').hidden = !published;
-    if (published) $('public-version').href = '#read-' + published;
     $('publish').textContent = published ? '掲げ直す' : '文を掲ぐ';
   }
   command('edit-delete', 'click', () => {
@@ -1521,7 +1516,7 @@ export function mountApplication(view: View | null = null) {
     if (!coverFile) return;
     coverFile.value = '';
     $('cover-clear').hidden = true;
-    $('cover-open').textContent = '絵を添ふ';
+    $('cover-open').textContent = '表紙を添ふ';
   }
   if (coverFile) {
     listen($('draft-info'), 'click', () => {
@@ -1535,17 +1530,16 @@ export function mountApplication(view: View | null = null) {
       if (!file) return clearCover();
       if (file.size > 2000000 || !['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
         clearCover();
-        return notifyReader('絵は二百万バイトまで。JPEG・PNG・WebPより選ぶべし。');
+        return notifyReader('表紙は二百万バイトまで。JPEG・PNG・WebPより選ぶべし。');
       }
       $('cover-clear').hidden = false;
-      $('cover-open').textContent = '絵を選び直す';
-      notifyReader('絵は掲ぐる時に添ふ。下書きには残らず。');
+      $('cover-open').textContent = '表紙を選び直す';
+      notifyReader('表紙は掲ぐる時に添ふ。下書きには残らず。');
     });
   }
   function loadDraft(draft: Draft) {
     clearCover();
     $('tag-input').value = '';
-    setParallel(false);
 
     invalidateAssessment();
     checkStatus('');
@@ -1571,7 +1565,6 @@ export function mountApplication(view: View | null = null) {
   }
 
   function dirty() {
-    refreshParallel();
     invalidateAssessment();
     hasUnsavedChanges = true;
     status('文、まだ留めず。');
@@ -1700,7 +1693,8 @@ export function mountApplication(view: View | null = null) {
     commands.format = (event) =>
       formatSelection(event.currentTarget.getAttribute('data-format') ?? undefined);
   function syncFormatTarget() {
-    $('format-toolbar').disabled = lastFocusedField !== body || composing || body.disabled;
+    for (const button of document.querySelectorAll<HTMLButtonElement>('[data-format]'))
+      button.disabled = lastFocusedField !== body || composing || body.disabled;
     updateHistoryButtons();
     report('format-note', '');
   }
@@ -1724,8 +1718,7 @@ export function mountApplication(view: View | null = null) {
       // Let the native input event commit the text, even if the tab stops painting.
       setTimeout(() => {
         if (signal.aborted || composing) return;
-        for (const button of document.querySelectorAll<HTMLButtonElement>('[data-format]'))
-          button.disabled = false;
+        syncFormatTarget();
         if (activeDraftId && draftWasDeleted(activeDraftId)) {
           savePending = previewPending = routePending = false;
           discardDrafts([activeDraftId]);
@@ -1828,29 +1821,6 @@ export function mountApplication(view: View | null = null) {
     }
   }
 
-  const surface = document.querySelector('.writing-surface');
-  if (!surface) throw new Error('Missing writing surface');
-  const sheet = surface;
-  const wideSheet = matchMedia('(min-width: 1000px)');
-  let previewFrame = 0;
-  function setFocusMode(active: boolean) {
-    document.body.classList.toggle('only-paper', active);
-    $('focus-mode').setAttribute('aria-pressed', String(active));
-    $('focus-mode').textContent = active ? '元に戻る' : '筆に集中す';
-  }
-  command('focus-mode', 'click', () =>
-    setFocusMode(!document.body.classList.contains('only-paper')),
-  );
-  listen(document, 'keydown', (event) => {
-    if (
-      event.key === 'Escape' &&
-      !event.isComposing &&
-      !event.defaultPrevented &&
-      !document.querySelector('dialog[open]')
-    )
-      setFocusMode(false);
-  });
-
   function sourcePosition() {
     return Math.min(
       1,
@@ -1882,41 +1852,10 @@ export function mountApplication(view: View | null = null) {
       within * box.width +
       position * target.clientWidth;
   }
-  function refreshParallel() {
-    if (!sheet.classList.contains('parallel') || composing) return;
-    cancelAnimationFrame(previewFrame);
-    previewFrame = requestAnimationFrame(() => {
-      if (!sheet.classList.contains('parallel') || composing) return;
-      $('preview-title').textContent = title.value || '（名なき文）';
-      renderContent($('preview-body'), body.value);
-      followSource(sourcePosition());
-    });
-  }
-  function setParallel(active: boolean) {
-    sheet.classList.toggle('parallel', active);
-    $('parallel-mode').setAttribute('aria-pressed', String(active));
-    $('parallel-mode').textContent = active ? '一面に戻す' : '並べて見る';
-    if (!$('editor-fields').hidden) $('preview-panel').hidden = !active;
-    if (active) {
-      if (view) view.issues([]);
-      else $('issues').replaceChildren();
-      $('empty-preview').hidden = true;
-      refreshParallel();
-    }
-  }
-  command('parallel-mode', 'click', () => setParallel(!sheet.classList.contains('parallel')));
-  listen(wideSheet, 'change', () => {
-    if (!wideSheet.matches) setParallel(false);
-  });
-  listen(body, 'scroll', () => {
-    if (sheet.classList.contains('parallel')) followSource(sourcePosition());
-  });
-  listen(body, 'compositionend', refreshParallel);
-
   if (view) renderPosts();
 
   function closePreview(focus = true, locateIssue = false) {
-    $('preview-panel').hidden = !sheet.classList.contains('parallel');
+    $('preview-panel').hidden = true;
     $('editor-fields').hidden = false;
     $('format-band').hidden = recoveringDraft;
     $('format-strip').hidden = false;
@@ -1952,7 +1891,6 @@ export function mountApplication(view: View | null = null) {
       left: field.scrollLeft,
       top: field.scrollTop,
     };
-    setParallel(false);
     $('preview-title').textContent = title.value || '（名なき文）';
     const { issues } = renderContent($('preview-body'), body.value);
     $('empty-preview').hidden = body.value.length !== 0;
@@ -2067,8 +2005,8 @@ export function mountApplication(view: View | null = null) {
     'auth-limit': '入り口、今は混み合へり。しばし待つべし。',
     'revision-conflict': '別の留めし文あり。書き改め得ず。今の文はこの手もとに残れり。',
     'storage-unavailable': '名に結びて留め得ず。この手もとの控へは残れり。',
-    'cover-invalid': 'この絵は使ひ得ず。小さき絵を選び直すべし。',
-    'cover-unavailable': '絵を留め得ず。時を置きて試むべし。',
+    'cover-invalid': 'この表紙は使ひ得ず。小さき表紙を選び直すべし。',
+    'cover-unavailable': '表紙を留め得ず。時を置きて試むべし。',
     'invalid-input': '文の名と本文、札の記し方を見直すべし。',
     'connection-error': '控への置きどころにつながらず。この手もとの控へは残れり。',
   };
@@ -3066,7 +3004,6 @@ export function mountApplication(view: View | null = null) {
     $('check-status').dataset.result = message ? 'true' : 'false';
     if (state !== 'saved') report('check', message === '未確認' ? '' : message);
     $('check-status').dataset.state = state;
-    if (state === 'error' || state === 'warning') setFocusMode(false);
     $('check-status').scrollLeft = 0;
   }
   function showReview(issues: typeof highlightIssues, publish: boolean, syntax = '') {
@@ -3368,10 +3305,7 @@ export function mountApplication(view: View | null = null) {
         }
         checkStatus('文を掲げたり', 'saved');
         notifyReader('文を掲げたり');
-        const link = document.createElement('a');
-        link.href = '#read-' + result.post.id;
-        link.textContent = '掲げし文を読む';
-        $('check-actions').append(link);
+
         loadPublicPosts();
         return;
       }
@@ -3429,8 +3363,8 @@ export function mountApplication(view: View | null = null) {
       '「書く」より「下書きの分類」を開き、「分類を設く」にて名を付け、文を選びて留むべし。',
     ],
     [
-      '筆に集中す',
-      '用紙の縁の「筆に集中す」にて用紙のみを広げ、「元に戻る」にて戻る。広き画面にては「並べて見る」にて書きつつ見返すべし。',
+      '文を見返す',
+      '「見返す」にて仕上がりを見、「筆に戻る」にて書きつづく。「古きを確かむ」にて文を確かむべし。',
     ],
     [
       '古文の確かめ',
@@ -3621,8 +3555,6 @@ export function mountApplication(view: View | null = null) {
     if (!writing) {
       if (activeDraftId) invalidateAssessment();
       activeDraftId = null;
-      setFocusMode(false);
-      setParallel(false);
       renderDrafts();
     }
     $('document-info').hidden = recoveringDraft;
@@ -4060,12 +3992,10 @@ export function mountApplication(view: View | null = null) {
     reactionVersion++;
     accountReadVersion++;
     assessmentVersion++;
-    cancelAnimationFrame(previewFrame);
     clearTimeout(noticeTimer);
     highlightResize.disconnect();
     headerResize.disconnect();
     assessmentController?.abort();
-    document.body.classList.remove('only-paper');
     document.documentElement.style.removeProperty('--header-height');
   };
 }

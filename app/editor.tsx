@@ -29,20 +29,17 @@ export default function Editor() {
             </div>
           </div>
           <div id="editor-options">
-            <div className="action-group" role="group" aria-label="人に示す前の確かめ">
-              <button id="preview-open" onClick={commands['preview-open']} type="button">
-                見返す
+            <div
+              id="post-actions"
+              className="action-group"
+              role="group"
+              aria-label="文を留むるわざ"
+            >
+              <button id="publish" onClick={commands['publish']} className="primary" type="button">
+                文を掲ぐ
               </button>
-              <button id="preview-close" onClick={commands['preview-close']} type="button" hidden>
-                筆に戻る
-              </button>
-              <button
-                id="assessment-open"
-                onClick={commands['assessment-open']}
-                type="button"
-                title="文より今のことばと仕組みの文を除き、Jevにて確かむ"
-              >
-                古きことばを確かむ
+              <button id="save" onClick={commands['save']} type="button">
+                下書きを留む
               </button>
             </div>
           </div>
@@ -60,16 +57,7 @@ export default function Editor() {
             <button type="button" id="draft-info">
               文のこと
             </button>
-            <button type="button" id="cover-open" hidden>
-              絵を添ふ
-            </button>
-            <input type="file" id="cover-file" hidden accept="image/jpeg,image/png,image/webp" />
-            <button type="button" id="cover-clear" hidden>
-              絵を取りやむ
-            </button>
-            <a id="public-version" className="vertical" hidden>
-              掲げし文を読む
-            </a>
+
             <button id="edit-delete" onClick={commands['edit-delete']} type="button">
               文を消す
             </button>
@@ -84,48 +72,46 @@ export default function Editor() {
           <div className="format-band" id="format-band">
             <div className="format-dock">
               <div id="format-tools" className="paper" role="group" aria-label="文を書く道具">
-                <div
-                  id="post-actions"
-                  className="action-group"
-                  role="group"
-                  aria-label="文を留むるわざ"
-                >
-                  <a id="write-back" className="vertical" href="#write">
-                    文の管理へ
-                  </a>
+                <a id="write-back" className="vertical" href="#write">
+                  文の管理へ
+                </a>
+                <div className="sheet-modes" role="group" aria-label="人に示す前の確かめ">
                   <button
-                    id="publish"
-                    onClick={commands['publish']}
-                    className="primary"
+                    id="assessment-open"
+                    onClick={commands['assessment-open']}
                     type="button"
+                    title="文より今のことばと仕組みの文を除き、Jevにて確かむ"
                   >
-                    文を掲ぐ
+                    古きを確かむ
                   </button>
-                  <button id="save" onClick={commands['save']} type="button">
-                    下書きを留む
+                  <button id="preview-open" onClick={commands['preview-open']} type="button">
+                    見返す
+                  </button>
+                  <button
+                    id="preview-close"
+                    onClick={commands['preview-close']}
+                    type="button"
+                    hidden
+                  >
+                    筆に戻る
                   </button>
                 </div>
                 <div id="format-strip">
-                  <div className="sheet-modes">
-                    <button
-                      id="focus-mode"
-                      onClick={commands['focus-mode']}
-                      type="button"
-                      aria-pressed="false"
-                    >
-                      筆に集中す
-                    </button>
-                    <button
-                      id="parallel-mode"
-                      onClick={commands['parallel-mode']}
-                      type="button"
-                      aria-pressed="false"
-                    >
-                      並べて見る
-                    </button>
-                  </div>
                   <div id="format-note" role="status"></div>
                   <fieldset id="format-toolbar" aria-label="本文の道具">
+                    <button type="button" id="cover-open" hidden>
+                      表紙を添ふ
+                    </button>
+                    <input
+                      type="file"
+                      id="cover-file"
+                      hidden
+                      accept="image/jpeg,image/png,image/webp"
+                    />
+                    <button type="button" id="cover-clear" hidden>
+                      表紙を取りやむ
+                    </button>
+
                     <button type="button" onClick={commands.format} data-format="poem">
                       歌を添ふ
                     </button>

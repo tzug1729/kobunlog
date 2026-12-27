@@ -131,19 +131,11 @@
             <button id="close-deleted" type="button">控へを閉づ</button>
           </div>
         </div>
-        <div id="editor-options">
+        <div id="editor-options"><div id="post-actions" class="action-group" role="group" aria-label="文を留むるわざ"><button id="publish" class="primary" type="button">文を掲ぐ</button>
+<button id="save" type="button">下書きを留む</button></div></div>
+<button id="tag-open" type="button" aria-controls="tag-window" aria-haspopup="dialog">公開札</button>
 
-          <div class="action-group" role="group" aria-label="人に示す前の確かめ">
-            <button id="preview-open" type="button">見返す</button>
-            <button id="preview-close" type="button" hidden>筆に戻る</button>
-            <button id="assessment-open" type="button" title="文より今のことばと仕組みの文を除き、Jevにて確かむ">古きことばを確かむ</button>
-          </div>
-
-
-        </div>
-        <button id="tag-open" type="button" aria-controls="tag-window" aria-haspopup="dialog">公開札</button>
-
-        <div id="document-info"><a id="public-version" class="vertical" hidden>掲げし文を読む</a>
+        <div id="document-info">
             <button id="edit-delete" type="button">文を消す</button></div>
         <p id="save-status" class="page-status" role="status" aria-live="polite"></p>
         <div id="check-status" hidden>
@@ -155,18 +147,14 @@
         <div class="format-band" id="format-band">
           <div class="format-dock">
             <div id="format-tools" class="paper" role="group" aria-label="文を書く道具">
-              <div id="post-actions" class="action-group" role="group" aria-label="文を留むるわざ">
-                <a id="write-back" class="vertical" href="#write">文の管理へ</a>
-                <button id="publish" class="primary" type="button">文を掲ぐ</button>
-                <button id="save" type="button">下書きを留む</button>
-              </div>
-              <div id="format-strip">
-                <div class="sheet-modes">
-                  <button id="focus-mode" type="button" aria-pressed="false">筆に集中す</button>
-                  <button id="parallel-mode" type="button" aria-pressed="false">並べて見る</button>
-                </div>
-                <div id="format-note" role="status"></div>
+              <a id="write-back" class="vertical" href="#write">文の管理へ</a>
+<div class="sheet-modes" role="group" aria-label="人に示す前の確かめ"><button id="assessment-open" type="button" title="文より今のことばと仕組みの文を除き、Jevにて確かむ">古きを確かむ</button>
+<button id="preview-open" type="button">見返す</button>
+<button id="preview-close" type="button" hidden>筆に戻る</button></div>
+<div id="format-strip">
+<div id="format-note" role="status"></div>
                 <fieldset id="format-toolbar" aria-label="本文の道具">
+
                   <button type="button" data-format="poem">歌を添ふ</button>
                   <button type="button" data-format="modern">今の語を囲む</button>
 

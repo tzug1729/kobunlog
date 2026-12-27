@@ -57,7 +57,11 @@ test('古文確認後の投稿は保存を繰り返さず、記録の再利用�
   await settle();
   assert.equal(get('notice-text').textContent,'掲ぐるに障りなし。');
   assert.equal(get('check-status').hidden,true);
-  assert.equal(get('post-actions').nextElementSibling,get('format-strip'));
+  assert.ok(get('editor-options').contains(get('post-actions')));
+  assert.ok(get('post-actions').contains(get('publish')));
+  assert.equal(get('assessment-open').textContent,'古きを確かむ');
+  assert.equal(get('assessment-open').nextElementSibling,get('preview-open'));
+  for(const key of ['focus-mode','parallel-mode','public-version']) assert.equal(get(key),null);
   assert.ok(get('post-actions').contains(get('save')));
   assert.equal(get('scroll-notice').hidden,false);
   calls.length=0;

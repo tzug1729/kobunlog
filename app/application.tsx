@@ -16,8 +16,6 @@ type Commands = Partial<
     | 'tag-open'
     | 'tag-close'
     | 'tag-form'
-    | 'focus-mode'
-    | 'parallel-mode'
     | 'auth-forgot'
     | 'stay'
     | 'discard-edit'
