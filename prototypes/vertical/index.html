@@ -214,12 +214,12 @@
         </section>
       </div>
     </section>
-    <section class="paper" id="categories-view" aria-labelledby="cat-heading" hidden>
-      <h1 id="cat-heading" tabindex="-1">下書きの分類</h1>
+    <section class="workspace" id="categories-view" aria-labelledby="cat-heading" hidden>
+      <div class="tools"><h1 class="vertical" id="cat-heading" tabindex="-1">下書きの分類</h1>
 
       <button type="button" id="cat-add" class="primary">分類を設く</button>
       <button type="button" id="cat-reload" hidden>読み直す</button>
-      <p id="cat-status" role="status"></p>
+      </div><div class="paper drafts-paper category-paper"><p id="cat-status" role="status"></p>
       <form id="cat-form" hidden novalidate>
         <label for="cat-name">分類名</label>
         <input id="cat-name" required autocomplete="off" placeholder="日記、随筆、歌など">
@@ -227,8 +227,22 @@
         <button type="button" id="cat-close">やむ</button>
         <div id="cat-drafts" role="group" aria-label="分かつべき下書き"></div>
       </form>
-      <div id="cat-list"></div>
-    </section>
+      <div id="cat-list" role="region" aria-label="分類の一覧" tabindex="0"></div>
+    </div></section>
+<dialog id="cat-delete-window" class="paper" aria-labelledby="cat-delete-heading" aria-describedby="cat-delete-name cat-delete-scope">
+  <div class="delete-layout">
+    <div class="delete-copy" tabindex="0">
+      <h2 class="vertical" id="cat-delete-heading">分類を消す</h2>
+      <p class="vertical" id="cat-delete-name"></p>
+      <p class="vertical" id="cat-delete-scope">この分類のみを消す。文もほかの分類も残る。元へ戻し得ず。</p>
+      <p class="vertical" id="cat-delete-status" role="status"></p>
+    </div>
+    <div class="delete-actions">
+      <button type="button" id="cat-cancel">取りやむ</button>
+      <button type="button" id="cat-confirm">消す</button>
+    </div>
+  </div>
+</dialog>
     <noscript>この巻を開くわざ、今は動かず。器の仕組みを改めて、また開くべし。</noscript>
   </main>
 

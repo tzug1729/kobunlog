@@ -3536,6 +3536,8 @@ export function mountApplication(view: View | null = null) {
     const writing = Boolean(draft && currentUser);
     const account = hash === '#account';
     const categories = hash === '#categories';
+    const categoryDialog = document.querySelector<HTMLDialogElement>('#cat-delete-window');
+    if (!categories && categoryDialog?.open) categoryDialog.close();
     const author = /^#author-([a-f0-9-]{36})$/i.exec(hash)?.[1] || '';
     if (!match && authorAnchor !== author) {
       filters = {};
@@ -3828,7 +3830,15 @@ export function mountApplication(view: View | null = null) {
         edit.onclick = () => editCategory(category, edit);
         const quantity = document.createElement('small');
         quantity.textContent = '文　' + formatCount(category.draftIds.length);
-        row.append(category.name, edit, quantity);
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.dataset.categoryId = category.id;
+        remove.textContent = '消す';
+        remove.setAttribute('aria-label', category.name + 'を消す');
+        const heading = document.createElement('span');
+        heading.className = 'cat-title';
+        heading.textContent = category.name;
+        row.append(heading, quantity, edit, remove);
         for (const id of category.draftIds) {
           const draft = data.drafts.find((item) => item.id === id);
           if (!draft) continue;
@@ -3840,6 +3850,52 @@ export function mountApplication(view: View | null = null) {
         list.append(row);
       }
     }
+
+    const dialog = document.querySelector<HTMLDialogElement>('#cat-delete-window')!;
+    const cancel = document.querySelector<HTMLButtonElement>('#cat-cancel')!;
+    const confirm = document.querySelector<HTMLButtonElement>('#cat-confirm')!;
+    const feedback = $('cat-delete-status');
+    list.onclick = (event) => {
+      const button = event.target;
+      if (!(button instanceof HTMLButtonElement) || !current() || dialog.open) return;
+      const category = data.categories.find((item) => item.id === button.dataset.categoryId);
+      if (!category) return;
+      $('cat-delete-name').textContent = '「' + category.name + '」';
+      feedback.textContent = '';
+      cancel.disabled = confirm.disabled = false;
+      cancel.onclick = () => dialog.close();
+      dialog.oncancel = (event) => {
+        if (cancel.disabled) event.preventDefault();
+      };
+      confirm.onclick = async () => {
+        if (!current() || confirm.disabled || !dialog.open) return;
+        cancel.disabled = confirm.disabled = true;
+        feedback.textContent = '消しつつあり。';
+        try {
+          const result = await cloudRequest<{ id: string }>('/api/categories', {
+            method: 'DELETE',
+            body: JSON.stringify({ id: category.id, revision: category.revision }),
+          });
+          if (!current()) return;
+          if (result.id !== category.id) throw new Error('invalid-response');
+          dialog.close();
+          data.categories = data.categories.filter((item) => item.id !== category.id);
+          render('分類を消したり。文は残れり。');
+          add.focus();
+        } catch (error) {
+          if (!current()) return;
+          cancel.disabled = false;
+          const conflict = errorCode(error) === 'revision-conflict';
+          feedback.textContent = conflict
+            ? '分類はすでに改まりたり。閉ぢて読み直すべし。'
+            : '消えたるか確かめ得ず。閉ぢて読み直すべし。';
+          reload.hidden = false;
+          cancel.focus();
+        }
+      };
+      dialog.showModal();
+      cancel.focus();
+    };
 
     function editCategory(category: Omit<Category, 'id'> & { id?: string }, trigger: HTMLElement) {
       if (!current()) return;

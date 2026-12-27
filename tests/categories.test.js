@@ -5,10 +5,10 @@ import { createBackendHandler } from '../server/backend.ts';
 const id = 'abcdef12-3456-4789-9234-123456789abc';
 const origin = 'http://localhost';
 const session = Buffer.from(JSON.stringify({ access_token: 'user-token', refresh_token: 'refresh' })).toString('base64url');
-function request(input, cookie = 'kobunlog_session=' + session) {
+function request(input, cookie = 'kobunlog_session=' + session, method = 'POST') {
   return new Request(origin + '/api/categories', {
     headers: { origin, cookie, 'content-type': 'application/json' },
-    ...(input && { method: 'POST', body: JSON.stringify(input) }),
+    ...(input && { method, body: JSON.stringify(input) }),
   });
 }
 function backend(rpc) {
@@ -55,4 +55,26 @@ test('類の競合・他人の文・重複・障害では保存成功を返さ�
     const handle = backend(() => Response.json(code ? { code } : null, { status: code ? 400 : 200 }));
     assert.equal((await handle(request({ name: '歌', draftIds: [] }))).status, status);
   }
+});
+
+test('分類だけを本人の版で削除し、文と所有者の申告は渡さない',async()=>{
+  const handle=backend((path,body)=>{
+    assert.equal(path,'/rest/v1/rpc/kobunlog_delete_category');
+    assert.deepEqual(body,{p_id:id,p_revision:2});
+    return Response.json(id);
+  });
+  const response=await handle(request({id,revision:2,owner:'other',draftIds:[id]},undefined,'DELETE'));
+  assert.equal(response.status,200);
+  assert.deepEqual(await response.json(),{id});
+});
+
+test('分類の削除は未認証、版なし、更新競合、障害を区別する',async()=>{
+  const remove=(payload,cookie)=>request(payload,cookie,'DELETE');
+  const data={id,revision:2};
+  const handle=backend(()=>Response.json(null));
+  assert.equal((await handle(remove(data,''))).status,401);
+  for(const payload of [{id},{revision:2},{id,revision:0},{id:'bad',revision:1}])
+    assert.equal((await handle(remove(payload))).status,400);
+  assert.equal((await handle(remove(data))).status,409);
+  assert.equal((await backend(()=>Response.json(null,{status:500}))(remove(data))).status,503);
 });

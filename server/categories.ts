@@ -23,7 +23,8 @@ export async function handleCategories({
       return unavailable();
     return respond(200, { categories: data.categories, drafts: data.drafts });
   }
-  if (request.method !== 'POST') return respond(405, { error: 'method-not-allowed' });
+  if (request.method !== 'POST' && request.method !== 'DELETE')
+    return respond(405, { error: 'method-not-allowed' });
   const invalid = () => respond(400, { error: 'invalid-input' });
   let input;
   try {
@@ -43,6 +44,18 @@ export async function handleCategories({
         revision < 1
   )
     return invalid();
+  if (request.method === 'DELETE') {
+    if (!validId(id)) return invalid();
+    const result = await provider<string>('/rest/v1/rpc/kobunlog_delete_category', {
+      method: 'POST',
+      token,
+      body: { p_id: id, p_revision: revision },
+    });
+    if (!result.ok) return unavailable();
+    if (result.data === null) return respond(409, { error: 'revision-conflict' });
+    if (result.data !== id.toLowerCase()) return unavailable();
+    return respond(200, { id: result.data });
+  }
   if (
     typeof name !== 'string' ||
     !name.trim() ||
