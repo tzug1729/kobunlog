@@ -127,6 +127,7 @@ export function createBackendHandler({
   url = process.env.NEXT_PUBLIC_SUPABASE_URL,
   publishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
   serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY,
+  covers = process.env.KOBUNLOG_COVERS === '1',
   adminUserIds = process.env.KOBUNLOG_ADMIN_USER_IDS || '',
   fetcher = fetch,
 } = {}) {
@@ -256,6 +257,7 @@ export function createBackendHandler({
         '/api/publish',
         '/api/reactions',
         '/api/categories',
+        '/api/cover',
       ].includes(pathname)
     )
       return json(404, { error: 'not-found' });
@@ -428,6 +430,14 @@ export function createBackendHandler({
           error: deleted === true ? 'post-deleted' : 'post-not-found',
         });
       }
+      let coverImageKey: string | undefined;
+      if (covers && id && serviceKey) {
+        const cover = await provider<{ cover_image_key: string }[]>(
+          '/rest/v1/kobunlog_posts?select=cover_image_key&id=eq.' + id,
+          { admin: true },
+        );
+        coverImageKey = cover.data?.[0]?.cover_image_key;
+      }
       const counts = response.data.length
         ? await metadata('kobunlog_post_reaction_counts', {
             p_posts: response.data.map((post) => post.id),
@@ -443,6 +453,7 @@ export function createBackendHandler({
         const total = valid ? Object.values(byKind).reduce((sum, count) => sum + count, 0) : null;
         return {
           ...post,
+          ...(coverImageKey ? { coverImageKey } : {}),
           reaction_counts: valid ? byKind : null,
           reaction_total: Number.isSafeInteger(total) ? total : null,
         };
@@ -457,6 +468,28 @@ export function createBackendHandler({
         publicationAvailable: Boolean(serviceKey),
         dailyLimit: 5,
         monthlyLimit: pathname === '/api/assessment' ? 150 : null,
+      });
+    }
+    if (pathname === '/api/cover' && request.method === 'GET' && covers && base && serviceKey) {
+      const key = new URL(request.url).searchParams.get('key') || '';
+      if (!/^[a-f0-9-]{36}\.jpg$/.test(key)) return json(400, { error: 'invalid-input' });
+      const linked = await provider<unknown[]>(
+        '/rest/v1/kobunlog_posts?select=id&cover_image_key=eq.' + key,
+        { admin: true },
+      );
+      if (!linked.ok || !linked.data?.length) return json(404, { error: 'not-found' });
+      const file = await fetcher(base + '/storage/v1/object/authenticated/cover-image/' + key, {
+        headers: { apikey: serviceKey, Authorization: 'Bearer ' + serviceKey },
+        redirect: 'error',
+        signal: AbortSignal.timeout(15000),
+      });
+      if (!file.ok) return json(404, { error: 'not-found' });
+      return new Response(file.body, {
+        headers: {
+          'Content-Type': 'image/jpeg',
+          'Cache-Control': 'no-store',
+          'X-Content-Type-Options': 'nosniff',
+        },
       });
     }
     const auth = await identity(request);
@@ -480,6 +513,7 @@ export function createBackendHandler({
         200,
         {
           configured,
+          covers,
           supportsProfiles: true,
           supportsUsername: true,
           supportsJapaneseNames: true,
@@ -579,10 +613,14 @@ export function createBackendHandler({
         return respond(200, snapshot);
       }
 
+      const offset = Number(new URL(request.url).searchParams.get('offset') || 0);
+      if (!Number.isSafeInteger(offset) || offset < 0)
+        return respond(400, { error: 'invalid-input' });
       const response = await readWithTags(
         '/rest/v1/kobunlog_drafts?select=id,title,body,revision,updated_at,tags&owner_id=eq.' +
           auth.user.id +
-          '&order=updated_at.desc&limit=200',
+          '&order=updated_at.desc,id.desc&limit=200&offset=' +
+          offset,
         { token: auth.token },
       );
       if (!response.ok) return respond(503, { error: 'storage-unavailable' });
@@ -604,7 +642,11 @@ export function createBackendHandler({
       });
       const deletedDrafts =
         deleted.ok && Array.isArray(deleted.data) ? deleted.data.filter((id) => uuid.test(id)) : [];
-      return respond(200, { drafts, deletedDrafts });
+      return respond(200, {
+        drafts,
+        deletedDrafts,
+        ...(drafts.length === 200 ? { nextOffset: offset + 200 } : {}),
+      });
     }
     if (pathname === '/api/drafts' && request.method === 'DELETE') {
       let input;
@@ -648,7 +690,7 @@ export function createBackendHandler({
     if (pathname === '/api/drafts' && request.method === 'POST') {
       let input;
       try {
-        input = await readAssessmentInput(request);
+        input = await readAssessmentInput(request, 128000);
       } catch {
         return respond(400, { error: 'invalid-input' });
       }
@@ -713,7 +755,10 @@ export function createBackendHandler({
     ) {
       let input;
       try {
-        input = await readAssessmentInput(request);
+        input = await readAssessmentInput(
+          request,
+          covers && pathname === '/api/publish' ? 3000000 : 64000,
+        );
       } catch {
         return respond(400, { error: 'invalid-input' });
       }
@@ -802,16 +847,52 @@ export function createBackendHandler({
         return respond(200, { ...result, cached: reused, publicationAvailable: true });
       if (!isPublicationApproved(result))
         return respond(422, { ...result, error: 'revision-required', cached: reused });
-      const published = await provider('/rest/v1/rpc/kobunlog_publish', {
-        method: 'POST',
-        admin: true,
-        body: {
-          p_owner: auth.user.id,
-          p_draft: draft.id,
-          p_revision: draft.revision,
-          p_hash: hash,
+      let coverImageKey: string | undefined;
+      if (input.cover !== undefined) {
+        if (!covers || !base || typeof input.cover !== 'string')
+          return respond(400, { error: 'cover-invalid' });
+        let jpeg;
+        try {
+          const { default: sharp } = await import('sharp');
+          const image = sharp(Buffer.from(input.cover, 'base64'), { limitInputPixels: 24000000 });
+          const { format } = await image.metadata();
+          if (!['jpeg', 'png', 'webp'].includes(format || '')) throw new Error();
+          jpeg = await image
+            .rotate()
+            .resize(1600, 1600, { fit: 'inside', withoutEnlargement: true })
+            .jpeg({ quality: 86 })
+            .toBuffer();
+        } catch {
+          return respond(400, { error: 'cover-invalid' });
+        }
+        coverImageKey = crypto.randomUUID() + '.jpg';
+        const uploaded = await fetcher(base + '/storage/v1/object/cover-image/' + coverImageKey, {
+          method: 'POST',
+          body: new Uint8Array(jpeg),
+          redirect: 'error',
+          signal: AbortSignal.timeout(15000),
+          headers: {
+            apikey: serviceKey,
+            Authorization: 'Bearer ' + serviceKey,
+            'Content-Type': 'image/jpeg',
+          },
+        });
+        if (!uploaded.ok) return respond(503, { error: 'cover-unavailable' });
+      }
+      const published = await provider(
+        coverImageKey ? '/rest/v1/rpc/kobunlog_publish_cover' : '/rest/v1/rpc/kobunlog_publish',
+        {
+          method: 'POST',
+          admin: true,
+          body: {
+            p_owner: auth.user.id,
+            p_draft: draft.id,
+            p_revision: draft.revision,
+            ...(coverImageKey ? { p_key: coverImageKey } : {}),
+            p_hash: hash,
+          },
         },
-      });
+      );
       if (!published.ok)
         return respond(published.data?.code === '40001' ? 409 : 503, {
           error: published.data?.code === '40001' ? 'revision-conflict' : 'publication-unavailable',

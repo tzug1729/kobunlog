@@ -171,3 +171,21 @@ test('認証設定はユーザー名を扱えることを返す', async () => {
   const response = await backend(async () => assert.fail('Anonymous configuration does not call provider'))(request('/api/auth', null, false));
   assert.equal((await response.json()).supportsProfiles, true);
 });
+
+test('下書きは二百件の次の頁へ進み、不正な位置は拒む', async()=>{
+  const handler=backend(async url=>{
+    if(url.endsWith('/auth/v1/user')) return Response.json({id:userId});
+    if(url.includes('/kobunlog_drafts?')){
+      const offset=new URL(url).searchParams.get('offset');
+      return Response.json(Array.from({length:offset==='0'?200:1},()=>saved));
+    }
+    return Response.json([]);
+  });
+  const first=await handler(request('/api/drafts'));
+  assert.equal((await first.json()).nextOffset,200);
+  const last=await handler(request('/api/drafts?offset=200'));
+  const page=await last.json();
+  assert.equal(page.drafts.length,1);
+  assert.equal(page.nextOffset,undefined);
+  assert.equal((await handler(request('/api/drafts?offset=-1'))).status,400);
+});

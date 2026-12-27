@@ -433,3 +433,44 @@ test('文の管理では矢印キーで縦書きの順に文を移り、削除�
   press('ArrowRight');
   assert.equal(w.document.activeElement,a);
 });
+
+test('別窓で控えた本文を保存応答が消さず別の原稿として残す',async t=>{
+  const {w,get}=await page(t,'admin/posts/'+id);
+  const key='kobunlog.vertical-prototype.drafts.v2.user.'+id;
+  const original=w.fetch;
+  let release;
+  w.fetch=async(url,init)=>{
+    if(url==='/api/drafts' && init?.method==='POST') await new Promise(resolve=>release=resolve);
+    return original(url,init);
+  };
+  get('body').value='甲の文';
+  get('body').dispatchEvent(new w.Event('input'));
+  get('save').click();
+  await settle();
+  const store=JSON.parse(w.localStorage.getItem(key));
+  Object.assign(store.drafts[0],{body:'乙の文',localBackup:true,tags:['冬']});
+  w.localStorage.setItem(key,JSON.stringify(store));
+  release();
+  await settle();
+  const {drafts}=JSON.parse(w.localStorage.getItem(key));
+  assert.equal(drafts.find(d=>d.id===id).body,'甲の文');
+  const copy=drafts.find(d=>d.id!==id);
+  assert.equal(copy.body,'乙の文');
+  assert.deepEqual(copy.tags,['冬']);
+  assert.equal(copy.cloudRevision,0);
+});
+
+test('題と本文の字数超過を通信前に知らせ、入力を残す',async t=>{
+  const {w,get,calls}=await page(t,'admin/posts/'+id);
+  for(const [field,n,action] of [['title',161,'save'],['body',20001,'assessment-open'],['body',20001,'publish']]){
+    calls.length=0;
+    get(field).value='𠮷'.repeat(n);
+    get(field).dispatchEvent(new w.Event('input'));
+    get(action).click();
+    await settle();
+    assert.match(get('notice-text').textContent,/あと一字/);
+    assert.equal([...get(field).value].length,n);
+    assert.equal(calls.length,0);
+    get(field).value=draft[field];
+  }
+});

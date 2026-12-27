@@ -1900,3 +1900,40 @@ html:has(dialog[open]) { overflow: hidden; }
 @container (max-width: 320px) {
   #articles .article-row:has(.tag-list) .article-title .article-dates { display: none; }
 }
+
+/* 原稿ごとに操作の境を通す */
+#drafts .draft-row { border-left: 1px solid var(--muted); }
+#articles .article-row { mix-blend-mode: normal; background-color: var(--canvas); }
+#read-author { align-self: center; height: fit-content; min-height: 44px; max-height: 100%; }
+#cat-list a[href*="?edit="] { min-height: 54px; }
+@media (max-width: 480px) {
+  #drafts .draft-row { padding-inline: 8px; }
+  #drafts .draft-delete { left: 10px; }
+  #write-view .editor-tools { gap: 6px; }
+  #write-view #format-strip { scrollbar-width: auto; }
+}
+
+.article-cover { object-fit: contain; max-width: 65vw; max-height: 90%; margin-block: 1em; }
+#document-info button { min-width: 44px; min-height: 44px; }
+#document-info #draft-info { color: var(--accent); }
+
+@media (max-width: 420px) {
+  #write-view.workspace > .editor-tools {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: thin;
+    padding-block: 2px;
+  }
+  #write-view .editor-tools > :is(#document-info,#editor-options,#tag-open) {
+    flex: none;
+    flex-wrap: nowrap;
+    gap: 4px;
+    padding: 4px;
+  }
+  #write-view .editor-tools #document-info > :is(button,a) { width: 44px; }
+}
+
+@media (min-width: 701px) {
+  #write-view #document-info { min-width: 0; max-width: 100%; width: 100%; flex: none; }
+  #write-view #document-info > :is(button,a) { width: 46px; min-height: 82px; }
+}

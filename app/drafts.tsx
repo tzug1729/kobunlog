@@ -57,7 +57,13 @@ export default function Drafts() {
                           'author vertical draft-state' + (draft.published ? ' published' : '')
                         }
                       >
-                        {draft.published ? '掲げし文' : draft.local ? '手もとの控へ' : '下書き'}
+                        {draft.published
+                          ? draft.local
+                            ? '掲げし文・改めは手もとのみ'
+                            : '掲げし文'
+                          : draft.local
+                            ? '手もとの控へ'
+                            : '下書き'}
                       </p>
                       <p className="article-dates vertical">{draft.details}</p>
                     </div>

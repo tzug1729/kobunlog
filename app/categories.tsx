@@ -56,13 +56,9 @@ export default function Categories() {
           {categories?.rows.map((row) => (
             <div key={row.id}>
               {row.name}
-              <button
-                type="button"
-                aria-label={row.name + 'を改む'}
-                onClick={(event) => row.edit(event.currentTarget)}
-              >
+              <a href={`/admin/categories?edit=${row.id}`} aria-label={row.name + 'を改む'}>
                 改む
-              </button>
+              </a>
               <small>文　{row.count}</small>
               {row.drafts.map((draft) => (
                 <a key={draft.id} href={'#draft-' + draft.id}>

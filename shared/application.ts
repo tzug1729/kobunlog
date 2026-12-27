@@ -30,6 +30,7 @@ import type {
 type Commands = Parameters<View['commands']>[0];
 type User = { id: string; displayName?: string; email?: string; jevUnlimited?: boolean };
 type Post = Pick<Draft, 'id' | 'title' | 'body' | 'tags'> & {
+  coverImageKey?: string;
   author_name: string;
   published_at: string;
   updated_at: string;
@@ -104,6 +105,8 @@ export function mountApplication(view: View | null = null) {
       | 'preview-open'
       | 'preview-close'
       | 'assessment-open'
+      | 'cover-open'
+      | 'cover-clear'
       | 'tag-open'
       | 'edit-delete'
       | 'publish'
@@ -600,7 +603,7 @@ export function mountApplication(view: View | null = null) {
           id: post.id,
           title: post.title,
           author: post.author_name,
-          date: formatJapaneseDate(post.published_at),
+          date: formatJapaneseDate(post.published_at).split('年').pop() || '',
           tags: post.tags || [],
           reactions: listReactions(post),
         })),
@@ -1027,7 +1030,8 @@ export function mountApplication(view: View | null = null) {
       reactionMessage('');
       const count = Object.values(data.counts).reduce((sum, value) => sum + value, 0);
       for (const draft of [...draftStore.drafts])
-        if (draft.publishedPostId === id) persistDraft({ ...draft, reactionTotal: count });
+        if (draft.publishedPostId === id)
+          persistDraft({ ...draft, reactionTotal: count }, 'reactionTotal');
       renderDrafts();
       renderDraftDetails();
     } catch {
@@ -1435,7 +1439,7 @@ export function mountApplication(view: View | null = null) {
     }
   });
 
-  function persistDraft(draft: Draft) {
+  function persistDraft(draft: Draft, metadata?: 'reactionTotal' | 'publishedPostId') {
     if (draftWasDeleted(draft.id)) throw new Error('draft-deleted');
     if (!storageAvailable) throw new Error('storage-unavailable');
     // Merge the latest collection so editing another article in a second tab
@@ -1443,9 +1447,38 @@ export function mountApplication(view: View | null = null) {
     const raw = localStorage.getItem(storageKey);
     const latest = raw === null ? draftStore : readDraftStore(raw);
     if (!latest) throw new Error('invalid-storage');
-    const next = upsertDraft(excludeDeletedDrafts(latest), draft);
+    let base = excludeDeletedDrafts(latest);
+    const device = base.drafts.find((item) => item.id === draft.id);
+    const known = draftStore.drafts.find((item) => item.id === draft.id);
+    if (device && metadata) {
+      draft = { ...device, [metadata]: draft[metadata] };
+    } else if (
+      device &&
+      !sameDraftText(device, draft) &&
+      (!known || !sameDraftText(device, known))
+    ) {
+      if (device.localBackup || !device.cloudRevision) {
+        base = upsertDraft(base, {
+          ...device,
+          id: crypto.randomUUID(),
+          cloudRevision: 0,
+          localBackup: true,
+          publishedPostId: null,
+          reactionTotal: null,
+        });
+        pageStatus('drafts-status', '別の窓の控へを、別の文に残せり。');
+      }
+    }
+    const next = upsertDraft(base, draft);
     localStorage.setItem(storageKey, JSON.stringify(next));
-    draftStore = next;
+    const savedIds = new Set(next.drafts.map((item) => item.id));
+    draftStore = {
+      ...next,
+      drafts: [
+        ...next.drafts,
+        ...draftStore.drafts.filter((item) => !savedIds.has(item.id) && !draftWasDeleted(item.id)),
+      ],
+    };
   }
 
   function draftDetails(draft: Draft) {
@@ -1483,7 +1516,34 @@ export function mountApplication(view: View | null = null) {
     if (draft) openDeleteDialog(draft, $('edit-delete'));
   });
 
+  const coverFile = document.querySelector<HTMLInputElement>('#cover-file');
+  function clearCover() {
+    if (!coverFile) return;
+    coverFile.value = '';
+    $('cover-clear').hidden = true;
+    $('cover-open').textContent = '絵を添ふ';
+  }
+  if (coverFile) {
+    listen($('draft-info'), 'click', () => {
+      const draft = draftStore.drafts.find((item) => item.id === activeDraftId);
+      if (draft) notifyReader(draftDetails(draft));
+    });
+    listen($('cover-open'), 'click', () => coverFile.click());
+    listen($('cover-clear'), 'click', clearCover);
+    listen(coverFile, 'change', () => {
+      const file = coverFile.files?.[0];
+      if (!file) return clearCover();
+      if (file.size > 2000000 || !['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+        clearCover();
+        return notifyReader('絵は二百万バイトまで。JPEG・PNG・WebPより選ぶべし。');
+      }
+      $('cover-clear').hidden = false;
+      $('cover-open').textContent = '絵を選び直す';
+      notifyReader('絵は掲ぐる時に添ふ。下書きには残らず。');
+    });
+  }
   function loadDraft(draft: Draft) {
+    clearCover();
     $('tag-input').value = '';
     setParallel(false);
 
@@ -2007,6 +2067,9 @@ export function mountApplication(view: View | null = null) {
     'auth-limit': '入り口、今は混み合へり。しばし待つべし。',
     'revision-conflict': '別の留めし文あり。書き改め得ず。今の文はこの手もとに残れり。',
     'storage-unavailable': '名に結びて留め得ず。この手もとの控へは残れり。',
+    'cover-invalid': 'この絵は使ひ得ず。小さき絵を選び直すべし。',
+    'cover-unavailable': '絵を留め得ず。時を置きて試むべし。',
+    'invalid-input': '文の名と本文、札の記し方を見直すべし。',
     'connection-error': '控への置きどころにつながらず。この手もとの控へは残れり。',
   };
   async function cloudRequest<T>(path: string, options: RequestInit = {}): Promise<T> {
@@ -2049,9 +2112,13 @@ export function mountApplication(view: View | null = null) {
   async function fetchCloudDrafts() {
     const requestedUser = currentUser?.id;
     const requestedStorage = storageKey;
-    const result = await cloudRequest<{ drafts: RemoteDraft[]; deletedDrafts?: string[] }>(
-      '/api/drafts',
-    );
+    type Batch = { drafts: RemoteDraft[]; deletedDrafts?: string[]; nextOffset?: number };
+    const result = await cloudRequest<Batch>('/api/drafts');
+    while (result.nextOffset && currentUser?.id === requestedUser) {
+      const batch = await cloudRequest<Batch>('/api/drafts?offset=' + result.nextOffset);
+      result.drafts.push(...batch.drafts);
+      result.nextOffset = batch.nextOffset;
+    }
     // An old response must never enter another account's local cache.
     if (!requestedUser || currentUser?.id !== requestedUser || storageKey !== requestedStorage)
       return false;
@@ -2102,7 +2169,11 @@ export function mountApplication(view: View | null = null) {
           createdAt: remote.created_at || cached.createdAt || null,
         });
     }
-    localStorage.setItem(requestedStorage, JSON.stringify(merged));
+    try {
+      localStorage.setItem(requestedStorage, JSON.stringify(merged));
+    } catch {
+      pageStatus('drafts-status', '手もとに空きなし。文は読み得れど、控へを留め得ず。');
+    }
     draftStore = merged;
     renderDrafts();
     renderDraftDetails();
@@ -2159,7 +2230,12 @@ export function mountApplication(view: View | null = null) {
   const authWindow = $('auth-window');
   let sessionRestored = false;
   type AuthMode = 'login' | 'signup' | 'forgot';
-  type SessionInfo = { user: User | null; configured: boolean; supportsJapaneseNames?: boolean };
+  type SessionInfo = {
+    covers?: boolean;
+    user: User | null;
+    configured: boolean;
+    supportsJapaneseNames?: boolean;
+  };
   let authMode: AuthMode = 'login';
   let authBusy = false;
   let confirmationSent = false;
@@ -2233,6 +2309,7 @@ export function mountApplication(view: View | null = null) {
     notifyReader('読み直しつつ…');
     try {
       const result = await cloudRequest<SessionInfo>('/api/auth');
+      if (coverFile) $('cover-open').hidden = !result.covers;
       if (result.user) {
         await changeUser(result.user, false);
         authBusy = false;
@@ -2818,6 +2895,20 @@ export function mountApplication(view: View | null = null) {
     $('save').disabled = saving;
     $('save').setAttribute('aria-busy', String(saving));
   }
+  function lengthProblem() {
+    const field = [...title.value].length > 160 ? title : body;
+    const over = [...field.value].length - (field === title ? 160 : 20000);
+    if (over <= 0) return false;
+    field.focus();
+    status(
+      (field === title ? '文の名は百六十字' : '文は二万字') +
+        'まで。あと' +
+        formatCount(over) +
+        '字、減らすべし。',
+      'error',
+    );
+    return true;
+  }
   async function saveCloudDraft(): Promise<RemoteDraft | null> {
     if (recoveringDraft) return null;
     if (!currentUser) {
@@ -2837,6 +2928,7 @@ export function mountApplication(view: View | null = null) {
       status('仮名の改めを終へてより、名に結びて留む。');
       return null;
     }
+    if (lengthProblem()) return null;
     if (pendingSaves.has(activeDraftId)) {
       const pending = localSnapshot();
       const saved = await pendingSaves.get(pending.id);
@@ -2901,6 +2993,7 @@ export function mountApplication(view: View | null = null) {
   async function restoreSession() {
     try {
       const result = await cloudRequest<SessionInfo>('/api/auth');
+      if (coverFile) $('cover-open').hidden = !result.covers;
       if (result.user) await changeUser(result.user, false);
       else if (!result.configured) pageStatus('drafts-status', cloudErrors['not-configured'], true);
     } catch (error) {
@@ -3122,6 +3215,10 @@ export function mountApplication(view: View | null = null) {
   function setCheckBusy(busy: boolean) {
     assessmentBusy = busy;
     $('assessment-open').disabled = busy || publicationBusy;
+    if (coverFile) {
+      $('cover-open').disabled = $('cover-clear').disabled =
+        busy || publicationBusy || recoveringDraft;
+    }
     $('tag-open').disabled = busy || publicationBusy || recoveringDraft;
     $('tag-open').hidden = recoveringDraft;
     $('publish').disabled = busy || publicationBusy;
@@ -3165,6 +3262,7 @@ export function mountApplication(view: View | null = null) {
         openAuth('古きことばを確かむるには、先に入るべし。下書きはこの手もとに残れり。');
       return;
     }
+    if (lengthProblem()) return;
     const reuseChecked =
       publish &&
       checkedArticle?.id === activeDraftId &&
@@ -3201,6 +3299,16 @@ export function mountApplication(view: View | null = null) {
         checkStatus('下書きの留めを確かむべし。文はいまだ確かめず。', 'error');
         return;
       }
+      const picture = publish && coverFile?.files?.[0];
+      const cover = picture
+        ? await new Promise<string>((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(String(reader.result).split(',')[1]);
+            reader.onerror = reject;
+            reader.readAsDataURL(picture);
+          })
+        : undefined;
+      if (version !== assessmentVersion || activeDraftId !== article.id) return;
       const response = await fetch(publish ? '/api/publish' : '/api/assessment', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -3208,6 +3316,7 @@ export function mountApplication(view: View | null = null) {
           draftId: article.id,
           revision: saved.revision,
           cachedOnly: reuseChecked,
+          cover,
         }),
         signal: AbortSignal.any([signal, controller.signal, AbortSignal.timeout(60000)]),
       });
@@ -3246,11 +3355,12 @@ export function mountApplication(view: View | null = null) {
       if (!Array.isArray(result.passages)) throw new Error('invalid-response');
       rememberAssessment(article, result);
       if (publish && result.post) {
+        clearCover();
         const current = draftStore.drafts.find((item) => item.id === article.id);
         if (current) {
           current.publishedPostId = result.post.id;
           try {
-            persistDraft(current);
+            persistDraft(current, 'publishedPostId');
           } catch {
             /* The server already published the saved version. */
           }
@@ -3340,7 +3450,7 @@ export function mountApplication(view: View | null = null) {
     ],
     [
       '文を書き留む',
-      '書き改めてこの巻の別の画面へ移れば、この手もとに控へを留む。名に結びて留むるには「下書きを留む」を押し、「名に留めたり」と出るを確かむべし。古文の確かめは一日五度まで。同じ文の確かめ直しは数へず。',
+      '書き改めてこの巻の別の画面へ移れば、この手もとに控へを留む。名に結びて留むるには「下書きを留む」を押し、「名に結びて下書きを留めたり。」と出るを確かむべし。古文の確かめは一日五度まで。同じ文の確かめ直しは数へず。',
     ],
   ];
   if (view) {
@@ -3573,7 +3683,9 @@ export function mountApplication(view: View | null = null) {
       loadPost(match[1]);
       $('reading').scrollLeft = 0;
     }
-    document.title = `${writing ? '書く' : drafts ? '文の管理' : match ? '文を読む' : '文ども'} — 古文録`;
+    document.title = `${writing ? draft?.title || '書く' : drafts ? '文の管理' : match ? '文を読む' : '文ども'} — 古文録`;
+    if (!categories && path === '/admin/categories' && location.search.includes('edit='))
+      window.history.replaceState(null, '', path + location.hash);
     const admin = requestedId
       ? '/admin/posts/' + requestedId
       : drafts
@@ -3726,6 +3838,30 @@ export function mountApplication(view: View | null = null) {
       return;
     }
     if (!current()) return;
+    // Preserve full titles in the editor. Only disambiguate labels in this list.
+    const counts = new Map<string, number>();
+    const keyOf = (name: string) =>
+      Array.from(name.trim() || '名なき文')
+        .slice(0, 19)
+        .join('');
+    for (const item of data.drafts) {
+      const key = keyOf(item.title);
+      counts.set(key, (counts.get(key) || 0) + 1);
+    }
+    const originals = new Map(draftStore.drafts.map((item) => [item.id, item]));
+    const numbers = new Map<string, number>();
+    data.drafts = data.drafts.map((item) => {
+      const key = keyOf(item.title);
+      if ((counts.get(key) || 0) < 2 && item.title.trim()) return item;
+      const n = (numbers.get(key) || 0) + 1;
+      numbers.set(key, n);
+      const saved = originals.get(item.id);
+      const sample =
+        saved?.body.slice(0, 32).trim().replace(/\s+/g, ' ') ||
+        (saved?.createdAt ? formatJapaneseDate(saved.createdAt) : '');
+      const label = Array.from(key).slice(0, 8).join('');
+      return { ...item, title: formatCount(n) + '　' + label + (sample ? '　' + sample : '') };
+    });
     pageStatus('cat-status', refresh ? '読み直したり。' : '');
 
     function render(message = '') {
@@ -3746,7 +3882,6 @@ export function mountApplication(view: View | null = null) {
             drafts: category.draftIds
               .map((id) => byId.get(id))
               .filter((draft) => draft !== undefined),
-            edit: (trigger) => editCategory(category, trigger),
           })),
         });
         return;
@@ -3806,7 +3941,11 @@ export function mountApplication(view: View | null = null) {
         if (view) view.choices(null);
         add.hidden = list.hidden = false;
         status.textContent = '';
-        trigger.focus();
+        if (category.id && view) {
+          window.history.replaceState(null, '', '/admin/categories');
+          document.title = '分類 — 古文録';
+          (list.querySelector<HTMLElement>('a[href$="' + category.id + '"]') ?? add).focus();
+        } else trigger.focus();
       };
       name.focus();
       form.onsubmit = async (event) => {
@@ -3836,6 +3975,10 @@ export function mountApplication(view: View | null = null) {
           if (!current()) return;
           if (category.id) Object.assign(category, result.category);
           else data.categories.push(result.category);
+          if (view && category.id) {
+            window.history.replaceState(null, '', '/admin/categories');
+            document.title = '分類 — 古文録';
+          }
           render('留めたり。');
           if (!panel.hidden) add.focus();
         } catch (error) {
@@ -3867,6 +4010,14 @@ export function mountApplication(view: View | null = null) {
     }
     add.onclick = () => editCategory({ name: '', draftIds: [] }, add);
     render();
+    const target = new URLSearchParams(location.search).get('edit');
+    if (target && view) {
+      const match = data.categories.find((row) => row.id === target);
+      if (match) {
+        editCategory(match, add);
+        document.title = match.name + 'を改む — 古文録';
+      } else report('categories', 'その分類は見当たらず。');
+    }
   }
 
   if (!view && 'serviceWorker' in navigator && window.isSecureContext) {

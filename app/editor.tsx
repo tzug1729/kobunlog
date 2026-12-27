@@ -57,6 +57,16 @@ export default function Editor() {
           </button>
 
           <div id="document-info">
+            <button type="button" id="draft-info">
+              文のこと
+            </button>
+            <button type="button" id="cover-open" hidden>
+              絵を添ふ
+            </button>
+            <input type="file" id="cover-file" hidden accept="image/jpeg,image/png,image/webp" />
+            <button type="button" id="cover-clear" hidden>
+              絵を取りやむ
+            </button>
             <a id="public-version" className="vertical" hidden>
               掲げし文を読む
             </a>

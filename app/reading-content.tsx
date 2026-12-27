@@ -28,6 +28,16 @@ export function Article() {
           ))}
         </div>
       </div>
+      {post?.coverImageKey && (
+        <Image
+          unoptimized
+          src={'/api/cover?key=' + encodeURIComponent(post.coverImageKey)}
+          width={360}
+          height={480}
+          className="article-cover"
+          alt={post.title + 'の挿絵'}
+        />
+      )}
       <div id="read-body" className="prose">
         {post && <Prose source={post.body} />}
       </div>

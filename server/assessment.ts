@@ -161,7 +161,7 @@ export function parseAssessmentResponse<T extends Passage | { questionId: string
   });
 }
 
-export async function readAssessmentInput(request: Request) {
+export async function readAssessmentInput(request: Request, maxBytes = 64000) {
   const reader = request.body?.getReader();
   if (!reader) throw new Error('invalid-input');
   const chunks = [];
@@ -171,7 +171,7 @@ export async function readAssessmentInput(request: Request) {
       const { value, done } = await reader.read();
       if (done) break;
       length += value.byteLength;
-      if (length > 64000) {
+      if (length > maxBytes) {
         await reader.cancel();
         throw new Error('input-too-long');
       }

@@ -75,7 +75,6 @@ type State = {
       name: string;
       count: string;
       drafts: CategoryDraft[];
-      edit: (button: HTMLButtonElement) => void;
     }[];
   } | null;
   choices: { drafts: CategoryDraft[]; selected: Set<string> } | null;
@@ -85,7 +84,14 @@ type State = {
   catalogue: CatalogueState | null;
   notice: { message: string; dialog: Element | null } | null;
   article: {
-    post: { id: string; title: string; body: string; author_name: string; tags?: string[] };
+    post: {
+      coverImageKey?: string;
+      id: string;
+      title: string;
+      body: string;
+      author_name: string;
+      tags?: string[];
+    };
     dates: string;
     select: (tag: string) => void;
   } | null;

@@ -10,12 +10,12 @@ const cookie = 'kobunlog_session=' + Buffer.from(JSON.stringify({access_token:'f
 function req(path,body,authenticated=true) {
   return new Request(origin+path,{method:body?'POST':'GET',headers:{origin,...(authenticated?{cookie}:{}),...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});
 }
-function setup({choice='classical',cached=false,allowed=true,conflict=false,missingService=false,cacheFailure=false,passageChoice='classical',confidence=0.8,emptyPassages=false,administrator=false,bodyOverride=null,exempt=false}={}) {
+function setup({covers=false,choice='classical',cached=false,allowed=true,conflict=false,missingService=false,cacheFailure=false,passageChoice='classical',confidence=0.8,emptyPassages=false,administrator=false,bodyOverride=null,exempt=false}={}) {
   const storedDraft = {...draft,body:bodyOverride ?? draft.body};
   let calls=0, published=0, reserved=0;
   const result={revision:articleHash(storedDraft.title,storedDraft.body),overall:{choice,confidence:0.8},passages:emptyPassages?[]:[{field:'body',start:0,end:storedDraft.body.length,text:storedDraft.body,choice:passageChoice,confidence}]};
   if(exempt)Object.assign(result,{exemption:'poem-only-v1',providerCalled:false,overall:null,passages:[]});
-  const handler=createBackendHandler({url:'https://unit-test.supabase.co',publishableKey:'public-test',serviceKey:missingService?'':'server-test',adminUserIds:administrator?owner:'',fetcher:async(url,init)=>{
+  const handler=createBackendHandler({covers,url:'https://unit-test.supabase.co',publishableKey:'public-test',serviceKey:missingService?'':'server-test',adminUserIds:administrator?owner:'',fetcher:async(url,init)=>{
     if(url.endsWith('/auth/v1/user')) return Response.json({id:owner});
     if(url.includes('/kobunlog_drafts?')) { assert.ok(url.includes('owner_id=eq.'+owner)); return Response.json([storedDraft]); }
     if(url.includes('/kobunlog_assessments?')) return Response.json(cached?[{result}]:[]);
@@ -28,6 +28,18 @@ function setup({choice='classical',cached=false,allowed=true,conflict=false,miss
       assert.equal(init.headers.apikey,'server-test');
       assert.equal(JSON.parse(init.body).p_body,storedDraft.body);
       return cacheFailure ? new Response(null,{status:503}):Response.json(null);
+    }
+    if(url.includes('/storage/v1/object/cover-image/')) {
+      assert.equal(init.headers['Content-Type'],'image/jpeg');
+      assert.equal(init.body[0],255);
+      return Response.json({});
+    }
+    if(url.endsWith('/kobunlog_publish_cover')) {
+      const body=JSON.parse(init.body);
+      assert.equal(body.p_owner,owner);
+      assert.match(body.p_key,/^[a-f0-9-]{36}\.jpg$/);
+      published++;
+      return Response.json({id:storedDraft.id,coverImageKey:body.p_key});
     }
     if(url.endsWith('/kobunlog_publish')) {
       published++; assert.equal(init.headers.apikey,'server-test');
@@ -172,4 +184,15 @@ test('手動確認からそのまま投稿すると一度の判定と予約だ�
   assert.equal(denied.status,422);
   assert.equal((await denied.json()).cached,true);
   assert.deepEqual([calls,reservations,publications],[2,2,1]);
+});
+
+test('挿絵は画像を再符号化し、保存した鍵だけを公開処理へ渡す',async()=>{
+  const {default:sharp}=await import('sharp');
+  const cover=(await sharp({create:{width:2,height:2,channels:3,background:'white'}}).png().toBuffer()).toString('base64');
+  const context=setup({covers:true,cached:true});
+  for (const [value,status] of [['not-an-image',400],[cover,200]]) {
+    const res=await context.run('/api/publish',{draftId:draft.id,revision:2,cover:value});
+    assert.equal(res.status,status);
+  }
+  assert.equal(context.stats().published,1);
 });
