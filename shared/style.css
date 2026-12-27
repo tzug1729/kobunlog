@@ -782,7 +782,13 @@ body:has(#account-window:not([hidden])) :is(main, .skip, footer, #drafts-back, #
 #cat-form:has(#cat-drafts label) #cat-drafts { scroll-padding: 8px; }
 #categories-view #cat-list { max-width: 100%; }
 #cat-list > div { height: 100%; }
-#cat-list > div a { flex-shrink: 1; }
+#cat-list > div a {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 1;
+  min-height: 44px;
+}
+#cat-list a span { max-inline-size: 100%; overflow-wrap: anywhere; }
 #cat-list > div small { color: var(--muted); }
 #cat-list > div > button { min-height: 52px; }
 #cat-drafts label { cursor: pointer; }
@@ -917,7 +923,9 @@ footer {
   bottom: 14px;
   width: min(208px, 64vw);
   height: min(365px, 65dvh);
-  padding: 38px 34px;
+  padding: 86px 31px 36px;
+  writing-mode: horizontal-tb;
+  direction: ltr;
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   background: url('/art/scroll.webp') center / 100% 100% no-repeat;
   display: grid;
@@ -939,10 +947,19 @@ footer {
 }
 #notice-close {
   position: absolute;
-  left: 10px;
-  top: 8px;
-  padding: 0;
-  border: none;
+  left: 36px;
+  top: 29px;
+  writing-mode: vertical-rl;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 52px;
+  padding: 4px;
+  font-size: 16px;
+  line-height: 1.4;
+  color: var(--accent);
+  border: 1px solid currentColor;
+  background: var(--surface);
   pointer-events: auto;
 }
 @keyframes unroll { from { clip-path: inset(0 0 90%); } to { clip-path: inset(0); } }
@@ -966,8 +983,14 @@ footer {
   .index-window label { display: flex; flex-direction: column; }
   .index-window input, .index-window textarea { margin: 0; }
   footer { background-size: 100% auto; padding-bottom: 20vw; }
-  #scroll-notice { left: 0; bottom: 2px; width: min(132px, 45vw); height: min(236px, 55dvh); padding: 48px 18px 24px; }
-  #notice-close { top: 4px; left: 4px; }
+  #scroll-notice { left: 0; bottom: 2px; width: min(132px, 45vw); height: min(236px, 55dvh); padding: 74px 17px 22px; }
+  #notice-close { top: 17px; left: 24px; }
+  #scroll-notice[data-long] {
+    width: min(182px, 60vw);
+    height: min(382px, 72dvh);
+    padding: 88px 27px 32px;
+  }
+  #scroll-notice[data-long] #notice-close { top: 30px; left: 30px; }
   #notice-text { font-size: 16px; }
 }
 @media (prefers-reduced-motion: reduce) { #scroll-notice { animation: none; } }

@@ -30,6 +30,7 @@ async function page(t, path, signedIn=true) {
         if (body.action==='password-verify') signedIn=true;
         return Response.json({user:{id,displayName:'紫'},verified:true,changed:true});
       }
+      if (url==='/api/categories') return Response.json({categories:[],drafts:[draft],category:{id,...body}});
       if (url==='/api/drafts') return Response.json({drafts:[draft],draft:{...draft,...body,revision:2}});
       if (url==='/api/assessment' && body.cachedOnly) return Response.json({error:'assessment-missing'},{status:409});
       if (url==='/api/assessment') return Response.json(result);
@@ -54,7 +55,7 @@ test('古文確認後の投稿は保存を繰り返さず、記録の再利用�
   assert.equal(get('body').value,draft.body);
   get('assessment-open').click();
   await settle();
-  assert.equal(get('check-message').textContent,'掲ぐるに障りなし。');
+  assert.equal(get('notice-text').textContent,'掲ぐるに障りなし。');
   assert.equal(get('check-status').hidden,true);
   assert.equal(get('post-actions').nextElementSibling,get('format-strip'));
   assert.ok(get('post-actions').contains(get('save')));
@@ -64,7 +65,7 @@ test('古文確認後の投稿は保存を繰り返さず、記録の再利用�
   await settle();
   assert.equal(calls[0].url,'/api/publish');
   assert.equal(calls[0].body.cachedOnly,true);
-  assert.equal(get('check-message').textContent,'文を掲げたり');
+  assert.equal(get('notice-text').textContent,'文を掲げたり');
 });
 test('同じ文で札の小窓を開き直すと途中の文字を保ち、未追加の札を保存しない',async t=>{
   const {get,w,calls}=await page(t,'admin/posts/'+id);
@@ -107,9 +108,9 @@ test('公開札だけの変更では記録を維持し、題の編集後は新�
   assert.equal(get('tag-window').open,true);
   input.value='月';
   get('tag-add').click();
-  assert.equal(get('tag-error').hidden,false);
+  assert.equal(get('tag-error').hidden,true);
   await settle();
-  assert.equal(get('tag-error').textContent,'この札はすでに添へたり。');
+  assert.equal(get('notice-text').textContent,'この札はすでに添へたり。');
   input.value='秋';
   input.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Enter',bubbles:true}));
   assert.equal(get('tag-items').childElementCount,2);
@@ -133,7 +134,7 @@ test('公開札だけの変更では記録を維持し、題の編集後は新�
   assert.equal(calls[1].body.cachedOnly,true);
   get('title').value='秋の月';
   get('title').dispatchEvent(new w.Event('input'));
-  assert.equal(get('check-message').textContent,'未確認');
+  assert.equal(get('check-message').textContent,'');
   assert.equal(get('check-status').hidden,true);
   assert.equal(get('save-status').textContent,'');
   calls.length=0;
@@ -224,7 +225,7 @@ test('本文の操作列から絵だけで反応を選べて、道具は常設�
   }
 });
 
-test('入り口で合ひことばを忘れしとき、宛てだけで便りを求め、窓内に案内を残す',async t=>{
+test('入り口で合ひことばを忘れしとき、宛てだけで便りを求め、窓内の巻物で案内する',async t=>{
   const {get,calls}=await page(t,'#list',false);
   get('auth-open').click();
   get('auth-forgot').click();
@@ -233,13 +234,13 @@ test('入り口で合ひことばを忘れしとき、宛てだけで便りを�
   get('auth-form').requestSubmit();
   await settle();
   assert.deepEqual(calls.at(-1).body,{action:'password-forgot',email:'writer@example.test'});
-  assert.ok(get('auth-window').contains(get('auth-status')));
-  assert.equal(get('auth-status').hidden,false);
-  assert.match(get('auth-status').textContent,/便りの届くべし/);
-  assert.equal(get('scroll-notice').hidden,true);
+  assert.ok(get('auth-window').contains(get('scroll-notice')));
+  assert.equal(get('auth-status').hidden,true);
+  assert.match(get('notice-text').textContent,/便りの届くべし/);
+  assert.equal(get('scroll-notice').hidden,false);
 });
 
-test('検索結果なしと再読込失敗は巻物を閉じた後も次の操作が分かる',async t=>{
+test('空の検索結果は一覧、再読込の失敗は巻物で知らせる',async t=>{
   const {w,get}=await page(t,'#list');
   w.fetch=async()=>Response.json({posts:[]});
   get('find-word').value='秋草';
@@ -253,7 +254,7 @@ test('検索結果なしと再読込失敗は巻物を閉じた後も次の操�
   await settle();
   get('notice-close').click();
   assert.equal(get('posts-status').dataset.state,'error');
-  assert.match(get('posts-status').textContent,/読み直し得ず/);
+  assert.match(get('notice-text').textContent,/読み直し得ず/);
   assert.equal(get('posts-refresh').disabled,false);
 });
 
@@ -267,12 +268,14 @@ test('アカウント保存の失敗後に原稿を残し、再試行時は保�
   await settle();
   get('notice-close').click();
   assert.equal(get('save-status').dataset.state,'error');
-  assert.ok(get('save-status').textContent);
+  assert.equal(get('save-status').textContent,'');
+  assert.ok(get('notice-text').textContent);
   assert.equal(get('body').value,'秋は夕暮れ。雁の声。');
   w.fetch=original;
   get('save').click();
   await settle();
-  assert.equal(get('save').textContent,'名に留めたり');
+  assert.equal(get('save').textContent,'下書きを留む');
+  assert.match(get('notice-text').textContent,/名に結びて下書きを留めたり/);
   assert.equal(get('save-status').textContent,'');
 });
 
@@ -365,7 +368,25 @@ test('変更が拒否されたら秘密を消し、便りの再送へ戻す',asy
  await settle();
  assert.equal(get('account-password').value,'');
  assert.equal(get('account-password').disabled,true);
- assert.match(get('account-status').textContent,/同じ/);
+ assert.match(get('notice-text').textContent,/同じ/);
  assert.equal(get('account-password-action').textContent,'便りを送る');
  assert.equal(w.document.activeElement,get('account-password-action'));
+});
+
+test('分類の保存と入力エラーは巻物だけで知らせ、閉づで一覧に戻れる',async t=>{
+  const {get}=await page(t,'admin/categories');
+  get('cat-add').click();
+  get('cat-form').requestSubmit();
+  await settle();
+  assert.match(get('notice-text').textContent,/一字/);
+  get('cat-name').value='随筆';
+  get('cat-drafts').querySelector('input').click();
+  get('cat-form').requestSubmit();
+  await settle();
+  assert.equal(get('cat-status').textContent,'');
+  assert.equal(get('notice-text').textContent,'留めたり。');
+  assert.equal(get('notice-close').textContent.trim(),'閉づ');
+  get('notice-close').click();
+  assert.equal(get('scroll-notice').hidden,true);
+  assert.ok(get('cat-list').querySelector('a'));
 });

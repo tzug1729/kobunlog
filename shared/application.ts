@@ -233,18 +233,17 @@ export function mountApplication(view: View | null = null) {
   };
 
   let publicationBusy = false;
-  const saveFeedback = createSaveFeedback(({ label, state, message }) => {
+  const saveFeedback = createSaveFeedback(({ state, message }) => {
     if (signal.aborted) return;
-    const saved = state === 'saved' && !publicationBusy && !assessmentBusy;
-    const destination = message.includes('手もと') ? '手もとに控ふ' : '名に留めたり';
-    $('save').textContent = publicationBusy ? '下書きを留む' : saved ? destination : label;
+    $('save').textContent = '下書きを留む';
     $('save').dataset.state = state;
     if (state === 'error') setFocusMode(false);
-    $('save').title = state === 'error' ? message : '';
+
     const quiet = !state && (message === '未保存' || message === '文、まだ留めず。');
     $('save').classList.toggle('unsaved', quiet);
     $('save').setAttribute('aria-label', $('save').textContent + (quiet ? '、未保存' : ''));
-    $('save-status').textContent = state === 'error' || (!state && !quiet) ? message : '';
+    if (message && !quiet && (state === 'error' || (!publicationBusy && !assessmentBusy)))
+      report('save', message);
     $('save-status').dataset.state = state;
   });
   function status(message = '', state: SaveState = '') {
@@ -324,9 +323,24 @@ export function mountApplication(view: View | null = null) {
 
   let noticeTimer: ReturnType<typeof setTimeout> | undefined;
   let loadingNotice: string | null = null;
+  let noticeSource = '';
+  function report(source: string, message: string) {
+    if (message) {
+      notifyReader(message);
+      noticeSource = source;
+    } else if (noticeSource === source) {
+      noticeSource = '';
+      if (view) view.notice(null);
+      else $('scroll-notice').hidden = true;
+    }
+  }
   function notifyReader(message: string) {
+    noticeSource = '';
     loadingNotice = null;
-    const dialog = document.querySelector('dialog[open]');
+    const dialog =
+      document.activeElement?.closest('dialog[open]') ??
+      Array.from(document.querySelectorAll('dialog[open]')).at(-1) ??
+      null;
     if (view) {
       view.notice({ message, dialog });
       return;
@@ -334,6 +348,8 @@ export function mountApplication(view: View | null = null) {
     (dialog || document.body).append($('scroll-notice'));
     clearTimeout(noticeTimer);
     $('notice-text').textContent = message;
+    $('notice-text').scrollLeft = 0;
+    $('scroll-notice').toggleAttribute('data-long', message.length > 21);
     $('scroll-notice').hidden = false;
     noticeTimer = setTimeout(
       () => {
@@ -342,7 +358,7 @@ export function mountApplication(view: View | null = null) {
       Math.max(3600, message.length * 200),
     );
   }
-  // Errors and empty states stay with the affected controls.
+  // The standalone renderer moves the same scroll into the active modal.
   if (!view) {
     const dismiss = () => {
       clearTimeout(noticeTimer);
@@ -449,8 +465,8 @@ export function mountApplication(view: View | null = null) {
     const tag = $('find-tag')
       .value.trim()
       .replace(/^[＃#]/, '');
-    $('find-error').hidden = !tag || validTags([tag]);
-    if (!$('find-error').hidden) {
+    if (tag && !validTags([tag])) {
+      notifyReader($('find-error').textContent!.trim());
       $('find-tag').focus();
       $('find-tag').select();
       return;
@@ -477,7 +493,7 @@ export function mountApplication(view: View | null = null) {
     $('preview-tags').hidden = !draftTags.length;
   }
   function clearTagError() {
-    $('tag-error').hidden = true;
+    report('tag', '');
     $('tag-input').removeAttribute('aria-invalid');
   }
   $('tag-input').oninput = clearTagError;
@@ -531,8 +547,7 @@ export function mountApplication(view: View | null = null) {
           ? '札は八枚を限りとす。'
           : '';
     if (error) {
-      $('tag-error').textContent = error;
-      $('tag-error').hidden = false;
+      report('tag', error);
       input.setAttribute('aria-invalid', 'true');
       input.focus();
       return false;
@@ -699,13 +714,15 @@ export function mountApplication(view: View | null = null) {
       message = '';
     }
     if (
-      !error &&
-      ['読み直したり。', '文を消したり。', '下書きを読み直したり。'].includes(message)
+      message &&
+      (id === 'navigation-status' ||
+        (!el.closest('[hidden]') &&
+          $('account-window').hidden &&
+          !document.querySelector('dialog[open]')))
     ) {
-      if (!el.closest('[hidden]') && $('account-window').hidden) notifyReader(message);
-      message = '';
+      report(id, message);
     }
-    el.textContent = message;
+    el.dataset.pending = message === '名を確かめつつ…' ? 'true' : 'false';
     el.dataset.state = error ? 'error' : '';
   }
   let authorAnchor = '';
@@ -1041,7 +1058,7 @@ export function mountApplication(view: View | null = null) {
     draftStore = restored;
   } catch {
     storageAvailable = false;
-    $('drafts-status').textContent = '留めし文を開き得ず。元の記録は改めず。器の備へを確かむべし。';
+    report('drafts-status', '留めし文を開き得ず。元の記録は改めず。器の備へを確かむべし。');
     $('drafts-status').dataset.state = 'error';
     $('new-draft').disabled = true;
   }
@@ -1187,8 +1204,10 @@ export function mountApplication(view: View | null = null) {
         $('deleted-editor').hidden = false;
         title.readOnly = body.readOnly = true;
         $('auth-logout').disabled = true;
-        $('deleted-editor-status').textContent =
-          '別の画面でこの文は消されたり。書きかけはここにあり。写し取りてから閉づべし。';
+        report(
+          'deleted-editor-status',
+          '別の画面でこの文は消されたり。書きかけはここにあり。写し取りてから閉づべし。',
+        );
       } else if (!recoveringDraft) {
         leaveDeletedEditor();
       }
@@ -1217,12 +1236,12 @@ export function mountApplication(view: View | null = null) {
       await navigator.clipboard.writeText(
         title.value ? title.value + '\n\n' + body.value : body.value,
       );
-      if (recoveringDraft) $('deleted-editor-status').textContent = '書きかけを写したり。';
+      if (recoveringDraft) report('deleted-editor-status', '書きかけを写したり。');
     } catch {
       if (!recoveringDraft) return;
       body.focus({ preventScroll: true });
       body.select();
-      $('deleted-editor-status').textContent = '自ら写すべし。題と本文とをおのおの選び取るべし。';
+      report('deleted-editor-status', '自ら写すべし。題と本文とをおのおの選び取るべし。');
     }
   });
   command('close-deleted', 'click', () => {
@@ -1314,7 +1333,7 @@ export function mountApplication(view: View | null = null) {
       $('delete-identity').textContent =
       $('delete-scope').textContent =
         '';
-    $('delete-status').textContent = '消ゆるものを確かめつつ…';
+    report('delete-status', '消ゆるものを確かめつつ…');
     try {
       let snapshot = await cloudRequest<DeleteSnapshot>(
         '/api/drafts?id=' + encodeURIComponent(pending.id),
@@ -1357,11 +1376,11 @@ export function mountApplication(view: View | null = null) {
           (local.title.trim() || Array.from(local.body.trim()).slice(0, 24).join('') || '白紙');
       }
       $('delete-scope').textContent = descriptions[snapshot.scope];
-      $('delete-status').textContent = notice;
+      report('delete-status', notice);
       $('delete-confirm').disabled = false;
     } catch {
       if (deletion === pending)
-        $('delete-status').textContent = '消ゆるものを確かめ得ず。窓を閉ぢ、読み直すべし。';
+        report('delete-status', '消ゆるものを確かめ得ず。窓を閉ぢ、読み直すべし。');
     }
   }
   listen($('delete-window'), 'cancel', (event) => {
@@ -1375,7 +1394,7 @@ export function mountApplication(view: View | null = null) {
     const { scope, revision } = pending.snapshot;
     pending.busy = true;
     $('delete-cancel').disabled = $('delete-confirm').disabled = true;
-    $('delete-status').textContent = '消しつつ…';
+    report('delete-status', '消しつつ…');
     try {
       if (!pending.device || !sameDraftText(pending.device, deviceDraft(pending))) {
         throw new Error('deletion-revision-changed');
@@ -1405,7 +1424,7 @@ export function mountApplication(view: View | null = null) {
         $('delete-cancel').focus();
         await refreshDeleteConfirmation(pending, '文が改められたり。今の文を確かむべし。');
       } else {
-        $('delete-status').textContent = '消えたるか確かめ得ず。もう一度試むべし。';
+        report('delete-status', '消えたるか確かめ得ず。もう一度試むべし。');
       }
     } finally {
       if (deletion === pending) {
@@ -1569,7 +1588,7 @@ export function mountApplication(view: View | null = null) {
     try {
       result = applyFormat(body.value, body.selectionStart, body.selectionEnd, command);
     } catch (error) {
-      $('format-note').textContent = errorCode(error);
+      report('format-note', errorCode(error));
 
       return;
     }
@@ -1623,7 +1642,7 @@ export function mountApplication(view: View | null = null) {
   function syncFormatTarget() {
     $('format-toolbar').disabled = lastFocusedField !== body || composing || body.disabled;
     updateHistoryButtons();
-    $('format-note').textContent = '';
+    report('format-note', '');
   }
   listen(title, 'input', dirty);
   listen(body, 'input', dirty);
@@ -1955,7 +1974,7 @@ export function mountApplication(view: View | null = null) {
       route(false);
       await saveCloudDraft();
     } catch {
-      $('drafts-status').textContent = '新しき文を留め得ず。先の文は残れり。器の空きを確かむべし。';
+      report('drafts-status', '新しき文を留め得ず。先の文は残れり。器の空きを確かむべし。');
       $('drafts-status').dataset.state = 'error';
     }
   });
@@ -2146,10 +2165,9 @@ export function mountApplication(view: View | null = null) {
   let confirmationSent = false;
   command('auth-back', 'click', () => setAuthMode('login'));
   function authStatus(message: string, state = '') {
-    $('auth-status').hidden = !message;
-    $('auth-status').textContent = message;
-    $('auth-status').tabIndex = message ? 0 : -1;
+    $('auth-status').hidden = true;
     $('auth-status').dataset.state = state;
+    report('auth-status', message);
   }
   function updatePasswordChecks() {
     const checks = passwordRequirements($('auth-password').value);
@@ -2202,8 +2220,8 @@ export function mountApplication(view: View | null = null) {
   });
   function openAuth(message = '') {
     setAuthMode('login');
-    authStatus(message);
     authWindow.showModal();
+    authStatus(message);
     $('auth-email').focus();
   }
   command('auth-refresh', 'click', async () => {
@@ -2320,8 +2338,7 @@ export function mountApplication(view: View | null = null) {
     ] as const)
       $(id).disabled = true;
     $('auth-form').setAttribute('aria-busy', 'true');
-    $('auth-submit').textContent =
-      action === 'signup' ? '便りを送りつつ…' : '入り口にて確かめつつ…';
+
     authStatus(
       action === 'signup'
         ? '名と宛てを確かめ、確かめの便りを送る。'
@@ -2351,7 +2368,7 @@ export function mountApplication(view: View | null = null) {
         $('auth-form').querySelector<HTMLElement>('.account-columns')!.hidden = true;
         $('password-rules').hidden = $('auth-help').hidden = $('auth-submit').hidden = true;
         $('auth-back').hidden = false;
-        $('auth-heading').textContent = '便りを送りたり';
+        $('auth-heading').textContent = '便りの確認';
         authStatus(
           '確かめの便りを送りたり。届きし便りの道しるべを開き、ここに戻りて「入る」を選ぶべし。届かぬ折は、迷惑便りも確かむべし。',
           'saved',
@@ -2361,7 +2378,7 @@ export function mountApplication(view: View | null = null) {
       await changeUser(result.user);
       authBusy = false;
       closeAuth();
-      $('drafts-status').textContent = '';
+      report('drafts-status', '');
       notifyReader(action === 'signup' ? '名を記して入りたり。' : '入りたり。');
     } catch (error) {
       authStatus(cloudMessage(error), 'error');
@@ -2396,7 +2413,7 @@ export function mountApplication(view: View | null = null) {
     if ($('cat-form').getAttribute('aria-busy') === 'true') return;
     if (categoryChanged() && !allowDiscard(() => $('auth-logout').click())) return;
     $('auth-logout').disabled = true;
-    $('auth-logout').textContent = '出でつつ…';
+    report('logout', '出でつつ…');
     try {
       if (pendingSaves.size) await Promise.all(pendingSaves.values());
       if (activeDraftId && !draftWasDeleted(activeDraftId) && hasUnsavedChanges)
@@ -2406,15 +2423,15 @@ export function mountApplication(view: View | null = null) {
         body: JSON.stringify({ action: 'logout' }),
       });
       await changeUser(null);
+      notifyReader('出でたり。');
     } catch (error) {
       if (!accountPage.hidden) accountStatus(cloudMessage(error), 'error');
       else {
         pageStatus('navigation-status', cloudMessage(error), true);
-        $('navigation-status').hidden = false;
       }
     } finally {
       $('auth-logout').disabled = false;
-      $('auth-logout').textContent = '出づ';
+      report('logout', '');
     }
   });
   for (const id of [
@@ -2438,9 +2455,9 @@ export function mountApplication(view: View | null = null) {
   type PasswordPhase = 'start' | 'new' | 'waiting';
   let passwordPhase: PasswordPhase = 'start';
   function accountStatus(message: string, state = '') {
-    $('account-status').textContent = message;
+    $('account-status').hidden = true;
     $('account-status').dataset.state = state;
-    $('account-status').tabIndex = message ? 0 : -1;
+    report('account-status', message);
   }
   function syncPasswordAvailability() {
     $('account-password').disabled = accountBusy || passwordPhase !== 'new';
@@ -2773,10 +2790,11 @@ export function mountApplication(view: View | null = null) {
     const requestedUser = currentUser?.id;
     $('cloud-refresh').disabled = true;
     $('cloud-refresh').setAttribute('aria-busy', 'true');
+    report('drafts-status', '');
     pageStatus('drafts-status', '下書きを読み直しつつ…');
     try {
       if (currentUser) {
-        if ((await fetchCloudDrafts()) && !$('drafts-status').textContent) {
+        if ((await fetchCloudDrafts()) && noticeSource !== 'drafts-status') {
           pageStatus('drafts-status', '下書きを読み直したり。');
         }
       } else {
@@ -2949,9 +2967,11 @@ export function mountApplication(view: View | null = null) {
     'connection-error': '確かめ得ず。下書きは留めたり。改めて試むべし。',
   };
   function checkStatus(message: string, state = '') {
-    $('check-status').hidden = !message || state === 'saved' || message === '未確認';
+    $('check-status').hidden = true;
     $('check-actions').replaceChildren();
-    $('check-message').textContent = message;
+    $('check-message').hidden = true;
+    $('check-status').dataset.result = message ? 'true' : 'false';
+    if (state !== 'saved') report('check', message === '未確認' ? '' : message);
     $('check-status').dataset.state = state;
     if (state === 'error' || state === 'warning') setFocusMode(false);
     $('check-status').scrollLeft = 0;
@@ -2973,6 +2993,7 @@ export function mountApplication(view: View | null = null) {
         : '文全体を見直すべし。';
     checkStatus((publish ? '文を掲げず。' : '') + summary, 'warning');
     if (!count) return;
+    $('check-status').hidden = false;
     let current = -1;
     const controls: { button: HTMLButtonElement; destination: () => number }[] = [];
     function add(label: string, destination: () => number) {
@@ -2985,8 +3006,10 @@ export function mountApplication(view: View | null = null) {
         const issue = highlightIssues[index];
         if (!issue) return;
         current = index;
-        $('check-message').textContent =
-          prefix + '見直すところ　' + formatCount(index + 1) + '／' + formatCount(count);
+        report(
+          'check',
+          prefix + '見直すところ　' + formatCount(index + 1) + '／' + formatCount(count),
+        );
         const field = $(issue.field === 'title' ? 'title' : 'body');
         selection = {
           ...issue,
@@ -3102,13 +3125,13 @@ export function mountApplication(view: View | null = null) {
     $('tag-open').disabled = busy || publicationBusy || recoveringDraft;
     $('tag-open').hidden = recoveringDraft;
     $('publish').disabled = busy || publicationBusy;
-    if (busy) $('save-status').textContent = '';
+
     $('assessment-open').setAttribute('aria-busy', String(busy && !publicationBusy));
   }
   function invalidateAssessment() {
     approvedArticle = checkedArticle = null;
     delete $('assessment-open').dataset.checked;
-    const hadResult = highlightIssues.length > 0 || Boolean($('check-message').textContent);
+    const hadResult = highlightIssues.length > 0 || $('check-status').dataset.result === 'true';
     assessmentVersion++;
     assessmentController?.abort();
     assessmentController = null;
@@ -3540,8 +3563,7 @@ export function mountApplication(view: View | null = null) {
     if (requestedId && !sessionRestored) {
       pageStatus('drafts-status', '名を確かめつつ…');
       $('empty-drafts').hidden = true;
-    } else if ($('drafts-status').textContent === '名を確かめつつ…')
-      pageStatus('drafts-status', '');
+    } else if ($('drafts-status').dataset.pending === 'true') pageStatus('drafts-status', '');
     if (match) {
       loadPost(match[1]);
       $('reading').scrollLeft = 0;
@@ -3611,6 +3633,7 @@ export function mountApplication(view: View | null = null) {
     const panel = $('categories-view');
     const form = $('cat-form');
     const status = $('cat-status');
+    status.textContent = '';
     const list = $('cat-list');
     const name = $('cat-name');
     const choices = $('cat-drafts');
@@ -3639,9 +3662,10 @@ export function mountApplication(view: View | null = null) {
     reload.hidden = true;
     reload.onclick = () => showCategories(true);
     if (!owner) {
-      status.textContent = sessionRestored ? '先に入るべし。' : '名を確かめつつ…';
+      report('categories', sessionRestored ? '先に入るべし。' : '名を確かめつつ…');
       return;
     }
+    report('categories', '');
     pageStatus('cat-status', refresh ? '読み直しつつ…' : '分類を読みつつ…');
     type Category = { id: string; name: string; draftIds: string[]; revision?: number };
     type CategoryData = { categories: Category[]; drafts: { id: string; title: string }[] };
@@ -3654,10 +3678,12 @@ export function mountApplication(view: View | null = null) {
         pageStatus('cat-status', '');
       }
       if (current())
-        status.textContent =
+        report(
+          'categories',
           errorCode(error) === 'login-required'
             ? '入り直すべし。'
-            : '分類を読み得ず。読み直すべし。';
+            : '分類を読み得ず。読み直すべし。',
+        );
       return;
     }
     if (!current()) return;
@@ -3668,7 +3694,8 @@ export function mountApplication(view: View | null = null) {
       form.hidden = true;
       list.hidden = add.hidden = false;
       add.disabled = reload.disabled = false;
-      status.textContent = message || (data.categories.length ? '' : '分類いまだなし。');
+      status.textContent = data.categories.length ? '' : '分類いまだなし。';
+      report('categories', message);
       if (view) {
         view.choices(null);
         const byId = new Map(data.drafts.map((draft) => [draft.id, draft]));
@@ -3747,7 +3774,7 @@ export function mountApplication(view: View | null = null) {
         event.preventDefault();
         if (!current() || reload.disabled) return;
         if (!name.value.trim() || [...name.value.trim()].length > 64) {
-          status.textContent = '名は一字より六十四字までとす。';
+          report('categories', '名は一字より六十四字までとす。');
           name.focus();
           return;
         }
@@ -3761,7 +3788,7 @@ export function mountApplication(view: View | null = null) {
         reload.disabled = true;
         for (const control of form.elements)
           if (control instanceof HTMLElement && 'disabled' in control) control.disabled = true;
-        status.textContent = '留めつつ…';
+        report('categories', '留めつつ…');
         try {
           const result = await cloudRequest<{ category: Category }>('/api/categories', {
             method: 'POST',
@@ -3774,14 +3801,16 @@ export function mountApplication(view: View | null = null) {
           if (!panel.hidden) add.focus();
         } catch (error) {
           if (current())
-            status.textContent =
+            report(
+              'categories',
               (
                 {
                   'duplicate-category': '同じ名の分類あり。',
                   'revision-conflict': '分類か文か、改まりたり。読み直すべし。',
                   'login-required': '入り直すべし。',
                 } as Record<string, string>
-              )[errorCode(error)] || '留め得ず。再び試むべし。';
+              )[errorCode(error)] || '留め得ず。再び試むべし。',
+            );
         } finally {
           if (current()) {
             form.removeAttribute('aria-busy');
@@ -3821,7 +3850,7 @@ export function mountApplication(view: View | null = null) {
     installButton.hidden = true;
   });
   function connectivity() {
-    $('offline-notice').hidden = navigator.onLine;
+    report('offline', navigator.onLine ? '' : $('offline-notice').textContent!.trim());
   }
   listen(window, 'offline', connectivity);
   listen(window, 'online', () => {

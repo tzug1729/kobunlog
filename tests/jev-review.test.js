@@ -16,13 +16,13 @@ function editor() {
   const nodes = {
     title, body,
     'check-status': { dataset: {} },
-    'check-message': message,
+    'check-message': {},
     'check-actions': { replaceChildren() { buttons.length = 0; }, append(button) { buttons.push(button); } },
     'body-highlights': { firstElementChild: { style } },
     'title-highlights': {},
   };
   const context = {
-    title, body, formatCount, mergeIssueRanges, $: id => nodes[id],
+    report(source,text){assert.equal(source,"check");message.textContent=text;}, title, body, formatCount, mergeIssueRanges, $: id => nodes[id],
     composing: false, publicationBusy: false, assessmentBusy: false,
     document: { createElement: () => ({ addEventListener(name, fn) { this[name] = fn; } }) },
     syncHighlights() {}, closePreview() {}, setFocusMode(active) { assert.equal(active,false); },
