@@ -17,7 +17,9 @@ export default function Categories() {
         aria-labelledby="cat-heading"
         hidden={screen !== 'categories'}
       >
-        <h1 id="cat-heading">下書きの分類</h1>
+        <h1 id="cat-heading" tabIndex={-1}>
+          下書きの分類
+        </h1>
 
         <button type="button" id="cat-add" className="primary">
           分類を設く

@@ -3451,8 +3451,13 @@ export function mountApplication(view: View | null = null) {
     }
     if (hash === '#categories' && renderedHash !== hash)
       categoryReturn = renderedHash === '#account' ? '#account' : '#write';
-    if (hash === '#account' && renderedHash && renderedHash !== hash)
-      accountReturn = renderedHash === '#categories' ? '#write' : renderedHash;
+    if (
+      hash === '#account' &&
+      renderedHash &&
+      renderedHash !== hash &&
+      renderedHash !== '#categories'
+    )
+      accountReturn = renderedHash;
     if (publicationBusy && hash !== renderedHash) {
       window.history.replaceState(null, '', renderedHash);
       return;
@@ -3580,14 +3585,48 @@ export function mountApplication(view: View | null = null) {
       window.history.replaceState(null, '', admin + location.search);
     else if (!admin && path.startsWith('/admin/'))
       window.history.replaceState(null, '', '/' + location.search + hash);
+    const fromCategories = renderedHash === '#categories';
     renderedHash = hash;
-    if (account && currentUser) openAccount();
+    if (account && currentUser) {
+      void openAccount().then(() => {
+        if (
+          focus &&
+          fromCategories &&
+          !accountPage.hidden &&
+          document.activeElement === $('account-heading')
+        ) {
+          if (!$('account-refresh').hidden) $('account-refresh').focus();
+          else
+            $('account-options').querySelector<HTMLAnchorElement>('a[href="#categories"]')?.focus();
+        }
+      });
+    }
     if (categories) showCategories();
     if ((account || categories) && !currentUser && sessionRestored && !authWindow.open)
       openAuth('先に入り口より入るべし。');
     if (categories || account) document.title = (categories ? '分類' : '名の定め') + ' — 古文録';
-    if (focus && !account && !authWindow.open) $('main').focus();
+    if (focus && !account && !authWindow.open) {
+      const origin =
+        fromCategories && drafts
+          ? $('drafts-view').querySelector<HTMLAnchorElement>('a[href="#categories"]')
+          : null;
+      (origin ?? (categories ? $('cat-heading') : $('main'))).focus();
+    }
   }
+  // Drafts are laid out right to left. Keep arrow navigation on the reading links.
+  listen($('drafts'), 'keydown', (event) => {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.isComposing)
+      return;
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    if (!(event.target instanceof Element) || !event.target.matches('.draft-link')) return;
+    const row = event.target.closest('.draft-row');
+    const next = event.key === 'ArrowLeft' ? row?.nextElementSibling : row?.previousElementSibling;
+    const link = next?.querySelector<HTMLAnchorElement>('.draft-link');
+    if (!link) return;
+    event.preventDefault();
+    link.focus({ preventScroll: true });
+    next?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  });
   listen(window, 'popstate', () => route());
   listen(window, 'hashchange', () => {
     if (location.hash && location.hash !== renderedHash) route();

@@ -390,3 +390,46 @@ test('分類の保存と入力エラーは巻物だけで知らせ、閉づで�
   assert.equal(get('scroll-notice').hidden,true);
   assert.ok(get('cat-list').querySelector('a'));
 });
+
+test('分類から文の管理に戻ると分類へのリンクにフォーカスが戻る',async t=>{
+  const {get,w}=await page(t,'admin/posts');
+  const link=get('drafts-view').querySelector('a[href="#categories"]');
+  link.click();
+  await settle();
+  assert.equal(get('categories-view').hidden,false);
+  assert.equal(w.document.activeElement,get('cat-heading'));
+  get('drafts-back').click();
+  await settle();
+  assert.equal(w.document.activeElement,link);
+});
+test('名の定めから分類を往復しても元の読む画面に戻れる',async t=>{
+  const {get,w}=await page(t,'#list');
+  w.location.hash='#account';
+  await settle();
+  const link=get('account-options').querySelector('a[href="#categories"]');
+  link.click();
+  await settle();
+  get('drafts-back').click();
+  await settle();
+  assert.equal(w.document.activeElement,link);
+  get('account-close').click();
+  await settle();
+  assert.equal(get('list-view').hidden,false);
+});
+
+test('文の管理では矢印キーで縦書きの順に文を移り、削除ボタンを飛ばす',async t=>{
+  const {get,w}=await page(t,'admin/posts');
+  const list=get('drafts');
+  const first=list.querySelector('.draft-row');
+  const second=first.cloneNode(true);
+  list.append(second);
+  const a=first.querySelector('.draft-link'), b=second.querySelector('.draft-link');
+  const press=(key,options={})=>w.document.activeElement.dispatchEvent(new w.KeyboardEvent('keydown',{key,bubbles:true,...options}));
+  a.focus();
+  press('ArrowLeft',{altKey:true});
+  assert.equal(w.document.activeElement,a);
+  press('ArrowLeft');
+  assert.equal(w.document.activeElement,b);
+  press('ArrowRight');
+  assert.equal(w.document.activeElement,a);
+});

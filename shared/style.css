@@ -621,6 +621,10 @@ body:has(#account-window:not([hidden])) :is(main, .skip, footer, #drafts-back, #
 .draft-link .article-title > * { text-align: start; }
 .draft-link h2 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .draft-link .read-more { align-self: center; }
+@media (min-width: 481px) {
+  .draft-row .draft-delete { align-self: center; line-height: 1.5; }
+}
+#drafts .draft-row:focus-within { border-left-color: var(--accent); }
 #read-author { display: block; }
 #account-status { position: static; width: auto; height: auto; padding: 0; }
 #account-options button { font-size: 18px; }
@@ -1332,13 +1336,21 @@ footer span { background: var(--canvas); padding: 6px; }
   border-radius: 6px;
   box-shadow: 0 2px 4px #4a291513;
 }
-.site-header nav a[data-nav] {
+.site-header nav a[data-nav], .site-header #account-open, .site-header #auth-open {
+  display: grid;
+  place-items: center;
+  line-height: 1.5;
   flex: none;
   box-sizing: border-box;
   height: 82px;
   width: 44px;
   padding: 4px;
   writing-mode: vertical-rl;
+}
+@media (min-width: 701px) {
+  .site-header nav a[data-nav], .site-header #account-open, .site-header #auth-open {
+    line-height: 29px;
+  }
 }
 .site-header nav a[aria-current=page] {
   background: var(--accent);
@@ -1349,7 +1361,12 @@ footer span { background: var(--canvas); padding: 6px; }
 #drafts-view { grid-template-columns: minmax(0, 1fr) auto; gap: 12px; }
 #drafts-view > .tools { grid-area: 1 / 2; flex-flow: column; align-items: center; }
 #drafts-view > .drafts-paper { grid-area: 1 / 1; }
+/* Use identical line boxes for vertical links and native buttons. */
 #drafts-view :is(#new-draft, .drafts-controls a) {
+  line-height: 1.5;
+  letter-spacing: .04em;
+  text-align: center;
+  white-space: nowrap;
   display: grid;
   place-items: center;
   width: 46px;
@@ -1359,7 +1376,46 @@ footer span { background: var(--canvas); padding: 6px; }
   text-decoration: none;
 }
 #drafts-view .drafts-controls { flex: none; justify-content: center; }
-#drafts-view .drafts-controls a:hover { border-color: var(--accent); }
+#account-menu > div > :is(a, button) {
+  width: 44px;
+  height: 116px;
+  padding: 6px 0;
+  display: grid;
+  place-items: center;
+  line-height: 1.5;
+}
+#cat-heading:focus-visible { outline-offset: 2px; border-radius: 4px; }
+#drafts-view .drafts-controls a:is(:hover, :focus-visible),
+#account-options a:is(:hover, :focus-visible) {
+  color: var(--accent);
+  border-color: currentColor;
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+.site-header details a, #account-options a, .draft-link .read-more {
+  display: inline-grid;
+  place-items: center;
+  line-height: 1.5;
+  text-align: center;
+}
+.site-header #header-tools summary {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  line-height: 1.5;
+}
+.site-header summary::-webkit-details-marker { display: none; }
+.site-header details[open] > summary {
+  color: var(--accent);
+  border-color: currentColor;
+}
+@media (max-width: 700px) {
+  body:not(.only-paper) .site-header { gap: 4px; }
+  .site-header nav a[aria-current=page] { outline-offset: 1px; }
+  .site-header nav a:focus-visible { outline-offset: -4px; }
+  .site-header nav a[aria-current=page]:focus-visible { outline-color: var(--surface); }
+}
 #format-tools #format-strip button:enabled:is(:hover, :focus-visible) {
   border-color: var(--accent);
   box-shadow: inset 0 0 0 1px var(--accent);
@@ -1721,7 +1777,7 @@ html:has(dialog[open]) { overflow: hidden; }
     height: 116px;
     width: 44px;
     padding: 6px 0;
-    line-height: 1.4;
+    line-height: 1.5;
   }
   .draft-link .read-more { bottom: 4px; right: 0; }
   .draft-row .draft-delete { bottom: 8px; left: 4px; }
@@ -1773,7 +1829,17 @@ html:has(dialog[open]) { overflow: hidden; }
   flex: none;
   max-height: min(22rem, 55svh);
 }
-#account-options button { overflow-wrap: anywhere; }
+#account-options button { overflow-wrap: anywhere; line-height: 28px; }
+#account-options a[href="#categories"] {
+  line-height: 1.5;
+  text-align: center;
+  white-space: nowrap;
+}
+#account-window :is(#account-close, #account-cancel, .credential-heading button, .credential-foot button) {
+  display: grid;
+  place-items: center;
+  line-height: 1.5;
+}
 #account-editor { display: grid; grid-template-columns: 44px 44px minmax(58px, 1fr); gap: 12px; align-self: stretch; }
 #account-editor .credential-column { display: contents; }
 #account-editor .credential-heading { display: contents; }
